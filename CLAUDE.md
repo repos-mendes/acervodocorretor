@@ -86,6 +86,22 @@ Antes de codar, alinhar com o Lucas o que muda em relação ao que já existe:
   testes de `tests/login.test.ts` e `tests/acesso.test.ts`, que precisam ser
   atualizados junto.
 
+### Laboratório de aprendizado: `aprendendo-login/` (desde 2026-10-19)
+
+Antes de mexer no login real, o Lucas está **escrevendo à mão** um login
+mínimo para aprender os conceitos, com o Claude como **mentor**. O progresso,
+o plano das etapas e o glossário ficam em
+[`aprendendo-login/DIARIO.md`](aprendendo-login/DIARIO.md) — **leia antes de
+continuar a mentoria** e atualize o registro ao fim de cada sessão.
+
+- **Quem digita é o Lucas.** O Claude explica, mostra trechos e revisa; não
+  cria os arquivos do laboratório por ele.
+- **Método:** do fundamento, linha por linha, com perguntas para o Lucas
+  pesquisar e responder com as próprias palavras, mirando saber explicar cada
+  conceito a um recrutador. Não despejar a etapa inteira de uma vez.
+- É código à parte: fica fora de `src/`, do `tsconfig`, dos testes e do deploy.
+  Usa só o que vem no Node 24 (`node:sqlite`, `node:crypto`, `node:http`).
+
 ---
 
 ## Rodando localmente
