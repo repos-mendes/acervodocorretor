@@ -16,6 +16,9 @@ necessário para um sistema de login funcionar. Fica **fora** do código do app
 - **Pensando no recrutador.** Cada conceito termina com o Lucas escrevendo como
   explicaria aquilo numa entrevista (seção "Como eu explicaria", abaixo).
 - Uma etapa por vez: só avança quando a anterior roda e foi entendida.
+- **O Claude anota no diário durante a sessão** (perguntas novas, conceitos,
+  registro). O Lucas recarrega o arquivo no VS Code antes de editar, para o
+  Ctrl+S não ser recusado.
 - Sem instalar nada: tudo usa o que já vem no Node 24 (`node:sqlite`,
   `node:crypto`, `node:http`). Para rodar: `node src/arquivo.ts`, sempre de
   dentro da pasta `aprendendo-login`.
@@ -38,6 +41,8 @@ Analogia: a **portaria de um prédio**.
 ```
 aprendendo-login/
 ├── DIARIO.md        ← este arquivo
+├── .gitignore       ← ignora dados/ (conferido com git check-ignore em 22/10)
+├── tsconfig.json    ← regras do revisor TypeScript só do laboratório (Node, não site)
 ├── ola.ts           ← etapa 0
 ├── dados/           ← onde o banco (login.db) é criado
 └── src/
@@ -52,6 +57,8 @@ aprendendo-login/
 
 - [x] **Etapa 0 — Rodar TypeScript no Node.** `ola.ts` imprime "ola mundo!".
 - [ ] **Etapa 1 — Banco.** Abrir o SQLite e criar a tabela `usuarios`.
+      _Em andamento: preparação pronta (`src/`, `dados/`, `.gitignore`,
+      `tsconfig.json`); linha 1 do `banco.ts` (`import`) escrita e rodando._
 - [ ] **Etapa 2 — Senha.** Cifrar com PBKDF2 + sal; conferir sem revelar.
 - [ ] **Etapa 3 — Cadastro.** `cadastrar(email, senha)` grava no banco.
 - [ ] **Etapa 4 — Login.** `entrar(email, senha)` confere; erro sempre genérico.
@@ -74,6 +81,14 @@ aprendendo-login/
 | 8 | Por que guardar senha em texto é perigoso mesmo que só eu acesse o banco? |pois não é apenas o banco que é exposto a internet e sim a aplicação completa e o risco de qualquer vulnerabilidade na aplicação é um risco ao banco, o correto é utilizar de algoritmos que somam um hash a senha para ser validado sem ngm alem do cliente saber a senha real | ⚠️ Faltou reuso de senha; hash não "soma" nada (21/10) |
 | 9 | **Desafio:** no app real o PIN do corretor fica **em texto** no banco, de propósito. Isso contradiz a resposta 8? O que torna o PIN diferente? (pista: `CLAUDE.md`, "Como entrar na plataforma") |A diferença é que nesse app não existe conteúdo sensível por isso a forma de acesso é menos rígida, a aplicação utiliza um pin de 4 digitos com hate limit de 3 tentativas por usuario que impede de fazer milhares de requisições e a aplicação cair. Por ser um número específico é muito difícil dessa senha ser uma senha compartilhada com outras plataformas | ✅ Reuso certo; ajustes: "rate limit", por endereço (não por usuário), protege contra força bruta (21/10) |
 | 10 | Por que o nome `.gitignore` começa com ponto? (pista: pesquisar *dotfile* / "arquivo oculto" no Linux) |Os arquivos dotfile (que começam com .) servem para ocultar e guardar configurações personalizadas de determinado ambiente | ✅ Certo; oculto ≠ secreto (o .gitignore vai pro GitHub) (21/10) |
+| 11 | Por que o Git não mostra uma pasta **vazia** no `git status`? (pista: "git empty directory") |O Git não rastreia pastas, ele rastreia apenas o conteúdo dos arquivos e o caminho até eles (path). Caso seja necessário manter a pasta vazia no rastreio, utilizamos uma pasta chamada .gitkeep.  | ✅ Certo; ajuste: `.gitkeep` é um **arquivo** vazio, e é convenção da comunidade, não recurso do Git (22/10) |
+| 12 | Caminho **relativo** × **absoluto**: qual a diferença? O que `.` e `..` querem dizer num caminho? |Caminho absoluto Especifica a localização exata e completa de um arquivo ou diretório a partir da raiz do sistema de arquivos. Caminho relativo Especifica a localização de um arquivo ou diretório em relação à pasta atual onde seu código/terminal está situado. .	A pasta atual (onde você está agora) - ..	A pasta pai (sobe um nível na hierarquia de diretórios).	cd .. (volta para a pasta anterior)| ✅ Certo; detalhe: `..` é a pasta **pai** (de cima), não necessariamente a "anterior" onde você estava (22/10) |
+| 13 | O `banco.ts` só com o `import` roda sem fazer nada. O que esse teste provou? (pista: testar `"node:sqlitee"` e comparar as mensagens) |o teste "node src/banco.ts" testa se a árvore de dependência está correta, sem executar o código | ⚠️ O código **é** executado (o `import` roda); só não há nada depois dele. Provou que o módulo existe e o Node consegue carregá-lo. Teste do `sqlitee` feito: `ERR_UNKNOWN_BUILTIN_MODULE` (erro, para) × `ExperimentalWarning` (aviso, segue) ✅ (22/10) |
+| 14 | O Node 24 roda `.ts` "apagando os tipos" (*type stripping*). O que isso quer dizer, e por que o Node não avisa quando o tipo está errado, só o VS Code? |Quando rodamos um arquivo .ts o node não compila o código ele apenas faz uma leitura rápida para transformar o código em .JS, ou seja, ele remove tipos para executar o código diretamente sem precisar de ferramentas externas. O Node.js ignora erros de tipagem porque o motor de execução do Node é um interpretador JavaScript, não um compilador TypeScript. E essa decisão de design leva em consideração desempenho, divisão de responsabilidades e incopatibilidade em tempo de execução. | ✅ No geral; ajustes: não gera arquivo `.js` (troca os tipos por espaços, na memória); o motivo central é que conferir tipos exige o compilador TypeScript inteiro, que é lento, e os tipos não existem em tempo de execução (22/10) |
+| 15 | O que é o `strict` do TypeScript, e por que quase todo projeto profissional liga? | Strict é uma configuração do Typescript que lifa um conjunto de regras rigorosas de checagem de tipos, e isso beneficia diretamente a migração de códigos java script antigos e força a escrever um código mais seguro e explicito | ⚠️ Definição certa; mas o `strict` **dificulta** migrar JS antigo (migrações costumam começar com ele desligado). O ganho é pegar bugs antes de rodar, principalmente o `undefined` esquecido (22/10) |
+
+| 16 | **Armadilha:** `"dados/login.db"` é relativo **a quê**: à pasta do `banco.ts` ou à pasta onde o terminal está? (testar rodando da raiz: `node aprendendo-login/src/banco.ts`) |A pasta onde está o banco | ❌ É relativo à pasta do **terminal** (o *diretório de trabalho*, `process.cwd()`), não à do arquivo. Rodado da raiz, quebra na linha 2: a raiz não tem `dados/` (22/10) |
+| 17 | Qual a diferença entre `const` e `let`? O que a palavra `new` faz? |const cria uma constante cuja referencia não pode ser reatribuida, let cria uma variável que pode ter seu valor reatribuído depois, new cria e inicia um novo objeto baseado em uma classe/construtor existente | ✅ Certo, inclusive o detalhe de "referência" (22/10) |
 
 ## Como eu explicaria (para um recrutador)
 
@@ -102,6 +117,27 @@ _(glossário que cresce a cada etapa, nas palavras do Lucas quando possível)_
   tentativas para impedir isso (no app real, 3 erros por endereço de origem).
 - **Dotfile:** arquivo que começa com ponto; fica oculto na listagem, mas não é
   secreto (o `.gitignore` vai para o GitHub).
+- **`git check-ignore -v <caminho>`:** pergunta ao Git se o caminho é ignorado
+  e por qual regra (arquivo:linha:regra). Sem resposta = não ignorado.
+- **Caminho relativo:** depende da pasta onde o terminal está. Olhar o prompt
+  antes de rodar (o `check-ignore` da raiz deu uma resposta enganosa).
+- **Aviso × erro:** aviso (*warning*) deixa o programa seguir; erro (*error*)
+  para tudo. A cor engana, leia a palavra. O `ExperimentalWarning` do SQLite é
+  só aviso.
+- **Os dois fiscais:** o **Node** executa (terminal); o **TypeScript** revisa
+  sem executar (aba Problemas do VS Code). Um pode reclamar e o outro não.
+- **`tsconfig.json`:** as regras do revisor. O da raiz é do site (navegador,
+  só tipos do Vite); o laboratório tem o próprio, com `"types": ["node"]`.
+  `noEmit` = só revisa, não gera `.js` (sem ele, o `tsc` espalhou `.js` pela
+  pasta, já apagados).
+- **Arquivo não salvo:** o Git e o Node só enxergam o que está no disco. A
+  bolinha ● na aba do VS Code = não salvo.
+- **Type stripping:** o Node apaga os tipos e roda o que sobra, sem conferir
+  nada. Quem confere é o TypeScript, antes. Tipos não existem em execução.
+- **`strict`:** liga as checagens rigorosas; a mais valiosa obriga a tratar o
+  caso `undefined` (ex.: "usuário não encontrado" no login).
+- **`.gitkeep`:** arquivo vazio, por convenção, para o Git guardar uma pasta
+  que de outro jeito estaria vazia.
 
 ## Registro das sessões
 
@@ -124,6 +160,36 @@ _(glossário que cresce a cada etapa, nas palavras do Lucas quando possível)_
 - Aprendizado de ferramenta: se o Claude altera o diário enquanto ele está
   aberto no VS Code, o Ctrl+S é recusado. Combinado: o Claude só anota no fim
   da sessão (ou quando pedido), e o Lucas recarrega o arquivo antes de editar.
-- **Próximo (continuar daqui):** criar em `aprendendo-login/` as pastas `src/`
-  e `dados/` e o `.gitignore` com a linha `dados/`; Claude confere com o Git que
-  a pasta é ignorada. Depois, linha 1 do `banco.ts` (`import`).
+- ~~Próximo: criar `src/`, `dados/` e `.gitignore`; depois linha 1 do
+  `banco.ts`.~~ Feito em 22/10.
+
+### 2026-10-22
+- Lucas criou `src/`, `dados/` e o `.gitignore`. Aprendeu a conferir com
+  `git check-ignore -v`; rodado da raiz deu resposta enganosa (caminho
+  relativo), de dentro da pasta deu `aprendendo-login/.gitignore:1` ✅.
+- Linha 1 do `banco.ts` (`import { DatabaseSync } from "node:sqlite"`) roda;
+  o `ExperimentalWarning` assustou, mas é aviso, não erro.
+- A aba Problemas acusou "não encontro `node:sqlite`": o revisor estava sem os
+  tipos do Node. Lucas criou o `tsconfig.json` do laboratório (partiu de uma
+  sugestão do completador, revisada linha a linha; tirou `outDir`, que brigava
+  com `noEmit`). A aba limpou.
+- Combinado novo: **o Claude anota no diário durante a sessão**, à medida que
+  surgem perguntas (pedido do Lucas). Antes de editar o diário, recarregar.
+- Perguntas novas: 11 a 15. Lucas respondeu; revisadas (11, 12 e 14 ✅;
+  13 e 15 com ajuste). Teste do `"node:sqlitee"` feito: deu o erro esperado.
+- Linha 2 do `banco.ts` apresentada: `const banco = new DatabaseSync("dados/login.db");`.
+  Perguntas 16 (relativo a quê?) e 17 (`const`/`let`/`new`).
+- Linha 2 rodou: `dados/login.db` criado (0 bytes, ainda sem tabela) e o
+  `git status --ignored` mostra `!! dados/` (ignorada) ✅. Resposta 17 ✅;
+  16 ❌ (relativo ao terminal, não ao arquivo).
+- ~~Voltar o import para `"node:sqlite"`, rodar a linha 2, responder 16 e
+  17.~~ Feito.
+- **Próximo (continuar daqui):**
+  1. Lucas escreve em "Como eu explicaria" as frases da 14, 15 e 16
+     (pendentes, opcionais mas recomendadas).
+  2. Linha 3 do `banco.ts`: criar a tabela `usuarios` com `CREATE TABLE`,
+     mostrada **por partes** (cada coluna com seu porquê: `id`, `email`
+     único, `hash` e `sal` da senha, data de criação).
+  3. Fica para depois: caminho relativo ao **arquivo** (`import.meta.url`) em
+     vez do diretório de trabalho; por enquanto, rodar sempre de dentro de
+     `aprendendo-login`.
