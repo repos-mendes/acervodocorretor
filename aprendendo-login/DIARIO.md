@@ -90,7 +90,7 @@ aprendendo-login/
 | 16 | **Armadilha:** `"dados/login.db"` é relativo **a quê**: à pasta do `banco.ts` ou à pasta onde o terminal está? (testar rodando da raiz: `node aprendendo-login/src/banco.ts`) |A pasta onde está o banco | ❌ É relativo à pasta do **terminal** (o *diretório de trabalho*, `process.cwd()`), não à do arquivo. Rodado da raiz, quebra na linha 2: a raiz não tem `dados/` (22/10) |
 | 17 | Qual a diferença entre `const` e `let`? O que a palavra `new` faz? |const cria uma constante cuja referencia não pode ser reatribuida, let cria uma variável que pode ter seu valor reatribuído depois, new cria e inicia um novo objeto baseado em uma classe/construtor existente | ✅ Certo, inclusive o detalhe de "referência" (22/10) |
 
-## Como eu explicaria (para um recrutador)
+## Como eu explicaria (para um recrutador)-
 
 2 - Dados são informações dinâmicas que mudam sozinhas, e o código muda com decisões minhas, a separação é importante para que, por exemplo, em atualizações da aplicação os dados não se perderem ou se corromperem. Por isso o banco fica fora do git e cada ambiente tem os seus dados.
 
