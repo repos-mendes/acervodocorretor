@@ -56,6 +56,7 @@ function AdminCampaignPage() {
   const qc = useQueryClient();
   const [importOpen, setImportOpen] = useState(false);
   const [transferOpen, setTransferOpen] = useState(false);
+  const [leadTransferir, setLeadTransferir] = useState<LeadRow | null>(null);
   const [corretor, setCorretor] = useState<string>(TODOS);
   const [filtro, setFiltro] = useState<string | null>(null);
   const [busca, setBusca] = useState("");
@@ -277,8 +278,11 @@ function AdminCampaignPage() {
                             <LeadStatusSelect value={l.status_id} statuses={lista} onChange={(s) => mudarStatus(l, s)} className="w-[200px]" />
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">{formatDate(l.updated_at)}</td>
-                          <td className="px-4 py-3 text-right">
-                            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => removerLead(l)} aria-label="Excluir lead">
+                          <td className="whitespace-nowrap px-4 py-3 text-right">
+                            <Button variant="ghost" size="sm" onClick={() => setLeadTransferir(l)} aria-label="Transferir lead" title="Transferir para outro corretor">
+                              <ArrowRightLeft className="h-4 w-4" />
+                            </Button>
+                            <Button variant="ghost" size="sm" className="text-destructive" onClick={() => removerLead(l)} aria-label="Excluir lead" title="Excluir lead">
                               <Trash2 className="h-4 w-4" />
                             </Button>
                           </td>
@@ -313,6 +317,20 @@ function AdminCampaignPage() {
             atualizar();
             if (destino) { setCorretor(destino); setFiltro(null); setBusca(""); setMostrar(POR_PAGINA); }
           }}
+        />
+      )}
+
+      {leadTransferir && (
+        <TransferDialog
+          open
+          onOpenChange={(v) => { if (!v) setLeadTransferir(null); }}
+          campanha={campanha}
+          origem={{ id: leadTransferir.broker_id, nome: nomes.get(leadTransferir.broker_id) ?? "Sem nome" }}
+          total={1}
+          filtrados={null}
+          unico={{ id: leadTransferir.id, nome: leadTransferir.name }}
+          corretores={corretores ?? []}
+          onTransferred={atualizar}
         />
       )}
 
@@ -477,7 +495,7 @@ function HistoricoDeImportacoes({ importacoes, leads, onDesfeito }: {
 // Transferência
 // ---------------------------------------------------------------------------
 
-function TransferDialog({ open, onOpenChange, campanha, origem, total, filtrados, corretores, onTransferred }: {
+function TransferDialog({ open, onOpenChange, campanha, origem, total, filtrados, unico, corretores, onTransferred }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
   campanha: LeadCampaignRow;
@@ -485,6 +503,8 @@ function TransferDialog({ open, onOpenChange, campanha, origem, total, filtrados
   total: number;
   /** Ids dos leads que o filtro atual mostra; `null` se não há filtro. */
   filtrados: string[] | null;
+  /** Transferir só este lead (botão na linha da tabela). */
+  unico?: { id: string; nome: string };
   corretores: Corretor[];
   onTransferred: (destino: string | null) => void;
 }) {
@@ -495,7 +515,7 @@ function TransferDialog({ open, onOpenChange, campanha, origem, total, filtrados
 
   const opcoes = corretores.filter((c) => c.status === "ativo" && c.id !== origem.id);
   const usarFiltro = quais === "filtro" && !!filtrados;
-  const quantos = usarFiltro && filtrados ? filtrados.length : total;
+  const quantos = unico ? 1 : usarFiltro && filtrados ? filtrados.length : total;
   const nomeDestino = corretores.find((c) => c.id === destino)?.full_name || "o corretor";
 
   function fechar() {
@@ -513,12 +533,14 @@ function TransferDialog({ open, onOpenChange, campanha, origem, total, filtrados
           campaignId: campanha.id,
           fromBrokerId: origem.id,
           toBrokerId: destino,
-          leadIds: usarFiltro && filtrados ? filtrados : undefined,
+          leadIds: unico ? [unico.id] : usarFiltro && filtrados ? filtrados : undefined,
           voltarParaNovo,
         },
       });
       if (!r.ok) return toast.error(r.erro);
-      if (!r.transferidos) {
+      if (!r.transferidos && unico) {
+        toast.warning(`${nomeDestino} já tem esse contato nesta campanha. O lead continua com ${origem.nome}.`);
+      } else if (!r.transferidos) {
         toast.warning(`Nada foi transferido: ${nomeDestino} já tinha esses ${r.jaTinha} contatos nesta campanha.`);
       } else {
         toast.success(
@@ -540,10 +562,19 @@ function TransferDialog({ open, onOpenChange, campanha, origem, total, filtrados
     <Dialog open={open} onOpenChange={(v) => (v ? onOpenChange(true) : fechar())}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle className="font-display">Transferir leads</DialogTitle>
+          <DialogTitle className="font-display">{unico ? "Transferir lead" : "Transferir leads"}</DialogTitle>
           <DialogDescription>
-            Campanha <strong>{campanha.name}</strong>. Os leads saem da lista de <strong>{origem.nome}</strong> e
-            passam para a do corretor escolhido.
+            {unico ? (
+              <>
+                O lead <strong>{unico.nome}</strong> sai da lista de <strong>{origem.nome}</strong> e passa para a do
+                corretor escolhido.
+              </>
+            ) : (
+              <>
+                Campanha <strong>{campanha.name}</strong>. Os leads saem da lista de <strong>{origem.nome}</strong> e
+                passam para a do corretor escolhido.
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 
@@ -561,30 +592,33 @@ function TransferDialog({ open, onOpenChange, campanha, origem, total, filtrados
             {!opcoes.length && <p className="text-xs text-muted-foreground">Não há outro corretor ativo.</p>}
           </div>
 
-          <div className="space-y-2">
-            <Label>Quais leads</Label>
-            <RadioGroup value={quais} onValueChange={(v) => setQuais(v as "todos" | "filtro")}>
-              <div className="flex items-center gap-2">
-                <RadioGroupItem value="todos" id="transf-todos" />
-                <Label htmlFor="transf-todos" className="cursor-pointer font-normal">
-                  Todos os {total} leads de {origem.nome} nesta campanha
-                </Label>
-              </div>
-              {filtrados && (
+          {!unico && (
+            <div className="space-y-2">
+              <Label>Quais leads</Label>
+              <RadioGroup value={quais} onValueChange={(v) => setQuais(v as "todos" | "filtro")}>
                 <div className="flex items-center gap-2">
-                  <RadioGroupItem value="filtro" id="transf-filtro" />
-                  <Label htmlFor="transf-filtro" className="cursor-pointer font-normal">
-                    Só os {filtrados.length} que aparecem no filtro atual
+                  <RadioGroupItem value="todos" id="transf-todos" />
+                  <Label htmlFor="transf-todos" className="cursor-pointer font-normal">
+                    Todos os {total} leads de {origem.nome} nesta campanha
                   </Label>
                 </div>
+                {filtrados && (
+                  <div className="flex items-center gap-2">
+                    <RadioGroupItem value="filtro" id="transf-filtro" />
+                    <Label htmlFor="transf-filtro" className="cursor-pointer font-normal">
+                      Só os {filtrados.length} que aparecem no filtro atual
+                    </Label>
+                  </div>
+                )}
+              </RadioGroup>
+              {!filtrados && (
+                <p className="text-xs text-muted-foreground">
+                  Para transferir só uma parte, feche esta janela e filtre a lista (por status ou pela busca) antes,
+                  ou use o botão de transferir na linha de cada lead.
+                </p>
               )}
-            </RadioGroup>
-            {!filtrados && (
-              <p className="text-xs text-muted-foreground">
-                Para transferir só uma parte, feche esta janela e filtre a lista (por status ou pela busca) antes.
-              </p>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className="flex items-start gap-2">
             <Checkbox
@@ -596,14 +630,14 @@ function TransferDialog({ open, onOpenChange, campanha, origem, total, filtrados
             <Label htmlFor="transf-novo" className="cursor-pointer font-normal leading-snug">
               Voltar o status para <strong>Novo</strong>
               <span className="block text-xs text-muted-foreground">
-                Desmarcado, os leads chegam com o status que {origem.nome} marcou.
+                Desmarcado, {unico ? "o lead chega" : "os leads chegam"} com o status que {origem.nome} marcou.
               </span>
             </Label>
           </div>
 
           <p className="text-xs text-muted-foreground">
             Se {destino ? nomeDestino : "o outro corretor"} já tiver o mesmo contato nesta campanha (mesmo telefone
-            ou e-mail), esse lead fica com {origem.nome} para não duplicar.
+            ou e-mail), {unico ? "o lead" : "esse lead"} fica com {origem.nome} para não duplicar.
           </p>
         </div>
 

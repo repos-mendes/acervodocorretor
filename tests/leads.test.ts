@@ -296,4 +296,30 @@ checa(
   conta(`SELECT count(*) FROM leads WHERE broker_id='u-bia' AND import_id = '${primeira.ok ? primeira.importId : ""}'`) === 1199,
 );
 
+// Um lead só (botão na linha da tabela).
+const umDeVolta = await transferirLeads(DB, admin, {
+  campaignId: "camp",
+  fromBrokerId: "u-bia",
+  toBrokerId: "u-ana",
+  leadIds: [idDe("Lead 1")],
+});
+checa(
+  "transfere um lead unico",
+  umDeVolta.ok && umDeVolta.transferidos === 1 &&
+    conta("SELECT count(*) FROM leads WHERE name='Lead 1' AND broker_id='u-ana'") === 1,
+  JSON.stringify(umDeVolta),
+);
+const unicoRepetido = await transferirLeads(DB, admin, {
+  campaignId: "camp",
+  fromBrokerId: "u-ana",
+  toBrokerId: "u-bia",
+  leadIds: [idDe("Lead 3")],
+});
+checa(
+  "lead unico que o destino ja tem fica com a origem",
+  unicoRepetido.ok && unicoRepetido.transferidos === 0 && unicoRepetido.jaTinha === 1 &&
+    conta("SELECT count(*) FROM leads WHERE name='Lead 3' AND broker_id='u-ana'") === 1,
+  JSON.stringify(unicoRepetido),
+);
+
 encerrar();

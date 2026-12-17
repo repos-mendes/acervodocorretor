@@ -257,7 +257,8 @@ de cada um.
   mexe nos leads que ainda estão com o corretor daquela importação.
 - **Transferir leads** (admin, com um corretor selecionado no filtro):
   `transferirLeads` em `leads.ts`. Move todos os leads do corretor na
-  campanha ou só os do filtro atual; opcionalmente volta o status para
+  campanha, só os do filtro atual, ou um lead só (botão na linha da
+  tabela, sem precisar filtrar o corretor); opcionalmente volta o status para
   "Novo". Contato que o destino já tem (mesma regra de duplicado da
   importação) fica com a origem. Um `UPDATE` por lote de 500 ids.
 - Lead sem status = **"Novo"**. Apagar um status devolve os leads para "Novo";
