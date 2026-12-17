@@ -6,7 +6,7 @@ Plataforma interna para corretores acessarem materiais comerciais dos empreendim
 
 ---
 
-## Estado atual (atualizado em 2026-07-28)
+## Estado atual (atualizado em 2026-12-17)
 
 O app está **no ar** no Cloudflare Workers, com **CI/CD automático**: todo envio
 (push) para a branch `main` no GitHub roda os testes, atualiza o banco e
@@ -19,6 +19,26 @@ republica o site sozinho.
 - **Link público:** https://acervo-do-corretor.leadrouter.workers.dev
 - **CI/CD:** GitHub Actions — `.github/workflows/deploy.yml`.
   Segredos no GitHub: `CLOUDFLARE_API_TOKEN` e `CLOUDFLARE_ACCOUNT_ID`.
+
+### Feito em 17/12/2026: leads por campanha (no ar)
+
+Três publicações no mesmo dia, todas com o CI verde (testes → build → D1 →
+deploy) e o site respondendo:
+
+| Commit | O que entrou |
+|---|---|
+| `2b7c4f0` | Leads por campanha: campanhas, status, importação de planilha por corretor, tela do corretor (migration `0003`) |
+| `91520ce` | Histórico de importações com "Desfazer" + transferir leads entre corretores (migration `0004`) |
+| `9d7dc72` | Transferir um lead único pela linha da tabela |
+
+Detalhes de funcionamento em "Leads por campanha", mais abaixo.
+
+**Pendente:** o Lucas ainda **não clicou nas telas de leads no ar** — os
+testes usam banco de mentira. Roteiro sugerido: criar uma campanha, importar o
+"Baixar modelo" para um corretor, entrar com o PIN dele, mudar um status;
+depois conferir histórico, transferência e "Desfazer" numa campanha de teste.
+Também não foi conferido direto no D1 de produção (o `wrangler` desta máquina
+estava deslogado); a etapa "Atualizar o banco (D1)" do CI passou nas três.
 
 ### Infraestrutura (provisionada em 28/07)
 
