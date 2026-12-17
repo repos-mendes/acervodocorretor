@@ -134,7 +134,23 @@ export const TABLES: Record<TableName, TableSpec> = {
       "phone",
       "email",
       "status_id",
+      "import_id",
       "updated_at",
+    ],
+  },
+  lead_imports: {
+    columns: [
+      ...COMMON,
+      "campaign_id",
+      "broker_id",
+      "broker_name",
+      "file_name",
+      "total_rows",
+      "inserted",
+      "skipped_existing",
+      "ignored_rows",
+      "created_by",
+      "undone_at",
     ],
   },
 };

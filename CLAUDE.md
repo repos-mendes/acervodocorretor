@@ -181,6 +181,7 @@ O schema vive em `migrations/`, aplicado com `wrangler d1 migrations apply`:
 | `0001_init.sql` | As 9 tabelas, com as regras do banco (PIN único, papéis válidos, etc.) |
 | `0002_seed.sql` | As 5 categorias de arquivo, os 7 empreendimentos e os 12 scripts |
 | `0003_leads.sql` | Campanhas, leads e status da negociação (com os 5 status iniciais) |
+| `0004_lead_imports.sql` | Histórico de importações de planilha e `leads.import_id` |
 
 Os testes aplicam **todas** as migrations da pasta, em ordem — uma migration
 nova entra nos testes sozinha.
@@ -246,6 +247,19 @@ de cada um.
   (1.000 leads = 2 consultas, por causa do limite de consultas do D1 gratuito)
   e não duplica quem já está com aquele corretor na campanha (mesmo telefone,
   ou mesmo e-mail se não houver telefone).
+- **Histórico de importações** (aba dentro da campanha, só admin): cada
+  planilha vira um registro em `lead_imports` (data, arquivo, corretor,
+  importados / já existiam / ignorados, quem importou). Cada lead guarda o
+  `import_id`, o que permite **desfazer** uma planilha subida por engano —
+  apaga só os leads dela que ainda estão na lista (perdendo os status que o
+  corretor marcou; a tela avisa quantos) e marca o registro com `undone_at`.
+  Leads importados antes de 17/12/2026 ficam sem `import_id`. Desfazer só
+  mexe nos leads que ainda estão com o corretor daquela importação.
+- **Transferir leads** (admin, com um corretor selecionado no filtro):
+  `transferirLeads` em `leads.ts`. Move todos os leads do corretor na
+  campanha ou só os do filtro atual; opcionalmente volta o status para
+  "Novo". Contato que o destino já tem (mesma regra de duplicado da
+  importação) fica com a origem. Um `UPDATE` por lote de 500 ids.
 - Lead sem status = **"Novo"**. Apagar um status devolve os leads para "Novo";
   apagar a campanha apaga os leads dela (a tela avisa).
 
@@ -268,7 +282,7 @@ teste provavelmente está certo.**
 npm run test
 ```
 
-Cinco suítes, ~180 verificações, sem precisar de servidor nem de internet
+Cinco suítes, ~200 verificações, sem precisar de servidor nem de internet
 (usam `node:sqlite` e um R2 de mentira):
 
 | Suíte | O que garante |

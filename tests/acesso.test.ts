@@ -472,6 +472,35 @@ await barrado(
   ana,
 );
 
+sqlite.exec(`
+  INSERT INTO lead_imports (id, campaign_id, broker_id, broker_name, file_name, inserted)
+    VALUES ('imp-ana', 'camp-ativa', 'u-ana', 'Ana', 'leads-ana.xlsx', 2);
+  UPDATE leads SET import_id = 'imp-ana' WHERE id IN ('lead-ana-1', 'lead-ana-2');
+`);
+await barrado("corretor NAO le o historico de importacoes", q({ table: "lead_imports" }), ana);
+const comImportacao = linhas(
+  await executeQuery(q({ table: "leads", embeds: ["lead_imports"] }), ana, DB),
+) as Record<string, unknown>[];
+checa(
+  "nem embutido no proprio lead (vem sem o historico)",
+  comImportacao.length === 2 && comImportacao.every((l) => l.lead_imports == null),
+  JSON.stringify(comImportacao.map((l) => l.lead_imports)),
+);
+await barrado(
+  "corretor NAO marca uma importacao como desfeita",
+  q({
+    table: "lead_imports",
+    op: "update",
+    filters: [{ col: "id", opr: "eq", val: "imp-ana" }],
+    payload: { undone_at: "2026-01-01" },
+  }),
+  ana,
+);
+checa(
+  "admin le o historico",
+  linhas(await executeQuery(q({ table: "lead_imports" }), lucas, DB)).length === 1,
+);
+
 const comCorretor = linhas(
   await executeQuery(q({ table: "leads", embeds: ["profiles", "lead_campaigns"] }), ana, DB),
 ) as Record<string, Record<string, string> | null>[];

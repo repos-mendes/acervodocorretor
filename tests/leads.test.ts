@@ -8,9 +8,10 @@
 
 import JSZip from "jszip";
 import { ErroDePlanilha, extrairLeads, lerCsv, lerPlanilha, lerXlsx } from "@/lib/planilha";
-import { importarLeads, LIMITE_POR_IMPORTACAO } from "@/lib/db/leads";
+import { importarLeads, LIMITE_POR_IMPORTACAO, transferirLeads } from "@/lib/db/leads";
 import { formatarTelefone, linkDoWhatsApp } from "@/lib/leads";
 import type { Session } from "@/lib/db/session";
+import { executeQuery, type QueryRequest } from "@/lib/db/query";
 import { checa, criarBanco, encerrar, titulo } from "./apoio";
 
 const bytes = (texto: string) => new TextEncoder().encode(texto).buffer as ArrayBuffer;
@@ -114,8 +115,8 @@ checa("WhatsApp com DDI fica como esta", linkDoWhatsApp("5577999991234") === "ht
 titulo("IMPORTACAO NO BANCO");
 const { sqlite, DB } = criarBanco();
 sqlite.exec(`
-  INSERT INTO profiles (id, full_name, pin) VALUES ('u-ana','Ana','0001'), ('u-lucas','Lucas',NULL);
-  INSERT INTO user_roles (id, user_id, role) VALUES ('r1','u-ana','corretor'), ('r2','u-lucas','admin');
+  INSERT INTO profiles (id, full_name, pin) VALUES ('u-ana','Ana','0001'), ('u-lucas','Lucas',NULL), ('u-bia','Bia','0002');
+  INSERT INTO user_roles (id, user_id, role) VALUES ('r1','u-ana','corretor'), ('r2','u-lucas','admin'), ('r3','u-bia','corretor');
   INSERT INTO lead_campaigns (id, name) VALUES ('camp', 'Feirao');
 `);
 const admin: Session = { userId: "u-lucas", role: "admin" };
@@ -171,11 +172,128 @@ checa(
   conta("SELECT count(*) FROM leads WHERE name='Lead 1' AND status_id='st-em-negociacao'") === 1,
 );
 
+titulo("HISTORICO DE IMPORTACOES");
+const historico = sqlite.prepare("SELECT * FROM lead_imports ORDER BY created_at").all() as Record<string, unknown>[];
+checa("cada importacao feita vira um registro (as recusadas nao)", historico.length === 2, String(historico.length));
+checa(
+  "o registro guarda corretor, quem importou e as contagens",
+  historico[1]?.broker_id === "u-ana" &&
+    historico[1]?.broker_name === "Ana" &&
+    historico[1]?.created_by === "u-lucas" &&
+    historico[1]?.total_rows === 11 &&
+    historico[1]?.inserted === 1 &&
+    historico[1]?.skipped_existing === 10,
+  JSON.stringify(historico[1]),
+);
+checa(
+  "cada lead aponta para a importacao de onde veio",
+  conta(`SELECT count(*) FROM leads WHERE import_id = '${primeira.ok ? primeira.importId : ""}'`) === 1200 &&
+    conta(`SELECT count(*) FROM leads WHERE import_id = '${repetida.ok ? repetida.importId : ""}'`) === 1,
+);
+
+const comArquivo = await importarLeads(DB, admin, {
+  campaignId: "camp",
+  brokerId: "u-ana",
+  leads: [{ name: "Do arquivo", phone: "77966665555", email: null }],
+  fileName: "feirao-dezembro.xlsx",
+  ignoradas: 3,
+});
+const regArquivo = sqlite
+  .prepare("SELECT file_name, ignored_rows FROM lead_imports WHERE id = ?")
+  .get(comArquivo.ok ? comArquivo.importId : "") as Record<string, unknown> | undefined;
+checa(
+  "guarda o nome do arquivo e as linhas ignoradas na leitura",
+  regArquivo?.file_name === "feirao-dezembro.xlsx" && regArquivo?.ignored_rows === 3,
+  JSON.stringify(regArquivo),
+);
+
+// "Desfazer" na tela: o admin apaga pelo motor comum os leads daquela importação.
+await executeQuery(
+  {
+    table: "leads",
+    op: "delete",
+    filters: [{ col: "import_id", opr: "eq", val: comArquivo.ok ? comArquivo.importId : "" }],
+    orders: [],
+    limit: null,
+    single: null,
+    count: false,
+    head: false,
+    embeds: [],
+    payload: null,
+  } satisfies QueryRequest,
+  admin,
+  DB,
+);
+checa(
+  "desfazer apaga so os leads daquela planilha",
+  conta("SELECT count(*) FROM leads WHERE name = 'Do arquivo'") === 0 && conta("SELECT count(*) FROM leads") === 1201,
+);
+
 const grande = await importarLeads(DB, admin, {
   campaignId: "camp",
   brokerId: "u-ana",
   leads: Array.from({ length: LIMITE_POR_IMPORTACAO + 1 }, (_, i) => ({ name: "x", phone: String(i), email: null })),
 });
 checa("acima do limite e recusado", !grande.ok, JSON.stringify(grande));
+
+titulo("TRANSFERENCIA ENTRE CORRETORES");
+const daAna = () => conta("SELECT count(*) FROM leads WHERE campaign_id='camp' AND broker_id='u-ana'");
+const daBia = () => conta("SELECT count(*) FROM leads WHERE campaign_id='camp' AND broker_id='u-bia'");
+const idDe = (nome: string) => (sqlite.prepare("SELECT id FROM leads WHERE name = ?").get(nome) as { id: string }).id;
+const antesAna = daAna();
+
+const pelaAnaT = await transferirLeads(DB, ana, { campaignId: "camp", fromBrokerId: "u-ana", toBrokerId: "u-bia" });
+checa("corretor NAO transfere leads", !pelaAnaT.ok && daBia() === 0);
+const paraSiMesma = await transferirLeads(DB, admin, { campaignId: "camp", fromBrokerId: "u-ana", toBrokerId: "u-ana" });
+checa("transferir para o mesmo corretor e recusado", !paraSiMesma.ok);
+const paraAdminT = await transferirLeads(DB, admin, { campaignId: "camp", fromBrokerId: "u-ana", toBrokerId: "u-lucas" });
+checa("lead so vai para quem e corretor (transferencia)", !paraAdminT.ok && daAna() === antesAna);
+
+const doisLeads = await transferirLeads(DB, admin, {
+  campaignId: "camp",
+  fromBrokerId: "u-ana",
+  toBrokerId: "u-bia",
+  leadIds: [idDe("Lead 1"), idDe("Lead 2")],
+});
+checa(
+  "transfere so os leads escolhidos",
+  doisLeads.ok && doisLeads.transferidos === 2 && daBia() === 2 && daAna() === antesAna - 2,
+  JSON.stringify(doisLeads),
+);
+checa(
+  "o status marcado vai junto (por padrao)",
+  conta("SELECT count(*) FROM leads WHERE name='Lead 1' AND broker_id='u-bia' AND status_id='st-em-negociacao'") === 1,
+);
+
+const deOutro = await transferirLeads(DB, admin, {
+  campaignId: "camp",
+  fromBrokerId: "u-ana",
+  toBrokerId: "u-bia",
+  leadIds: [idDe("Lead 1")],
+});
+checa("lead que nao e do corretor de origem nao se mexe", !deOutro.ok && daBia() === 2, JSON.stringify(deOutro));
+
+// Bia ja tem o contato do "Lead 3" (caiu para ela por outra planilha).
+sqlite.exec(`
+  INSERT INTO leads (id, campaign_id, broker_id, name, phone) VALUES ('ja-da-bia','camp','u-bia','Mesmo do Lead 3','77900000002');
+  UPDATE leads SET status_id = 'st-contato-feito' WHERE name = 'Lead 5';
+`);
+const todos = await transferirLeads(DB, admin, {
+  campaignId: "camp",
+  fromBrokerId: "u-ana",
+  toBrokerId: "u-bia",
+  voltarParaNovo: true,
+});
+checa(
+  "transfere todos, menos o contato que o destino ja tinha",
+  todos.ok && todos.transferidos === antesAna - 3 && todos.jaTinha === 1 && daAna() === 1,
+  JSON.stringify(todos),
+);
+checa("quem ficou com a origem e o repetido", conta("SELECT count(*) FROM leads WHERE broker_id='u-ana' AND name='Lead 3'") === 1);
+checa("'voltar para Novo' limpa o status", conta("SELECT count(*) FROM leads WHERE name='Lead 5' AND status_id IS NULL") === 1);
+checa(
+  "o historico continua sabendo de qual planilha o lead veio",
+  conta(`SELECT count(*) FROM leads WHERE broker_id='u-bia' AND import_id = '${primeira.ok ? primeira.importId : ""}'`) === 1199,
+);
 
 encerrar();

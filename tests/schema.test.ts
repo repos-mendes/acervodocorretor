@@ -124,8 +124,17 @@ checa(
   "apagar um status devolve os leads para Novo (sem apagar o lead)",
   conta("SELECT count(*) FROM leads WHERE id = 'l1' AND status_id IS NULL") === 1,
 );
+db.exec(`
+  INSERT INTO lead_imports (id, campaign_id, broker_id, broker_name) VALUES ('imp-1', 'camp-1', 'p1', 'Fulano');
+  UPDATE leads SET import_id = 'imp-1';
+`);
+rejeita(
+  "importacao de campanha inexistente",
+  "INSERT INTO lead_imports (id, campaign_id) VALUES ('imp-x', 'nao-existe')",
+);
 db.exec("DELETE FROM lead_campaigns WHERE id = 'camp-1'");
 checa("apagar a campanha apaga os leads dela", conta("SELECT count(*) FROM leads") === 0);
+checa("e o historico de importacoes dela", conta("SELECT count(*) FROM lead_imports") === 0);
 
 console.log(`\n${falhas === 0 ? "TODOS OS TESTES PASSARAM" : `${falhas} FALHA(S)`}`);
 process.exit(falhas === 0 ? 0 : 1);

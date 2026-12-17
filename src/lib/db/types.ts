@@ -165,8 +165,28 @@ export type LeadRow = {
   email: string | null;
   /** `null` = "Novo": ninguém mexeu no lead ainda. */
   status_id: string | null;
+  /** De qual importação de planilha o lead veio (`null` nos anteriores ao histórico). */
+  import_id: string | null;
   created_at: string;
   updated_at: string;
+};
+
+/** Uma planilha importada numa campanha (o histórico da tela do admin). */
+export type LeadImportRow = {
+  id: string;
+  campaign_id: string;
+  broker_id: string | null;
+  /** Nome do corretor na hora da importação (sobrevive se o cadastro for apagado). */
+  broker_name: string | null;
+  file_name: string | null;
+  total_rows: number;
+  inserted: number;
+  skipped_existing: number;
+  ignored_rows: number;
+  created_by: string | null;
+  /** Quando o admin desfez a importação; `null` se continua valendo. */
+  undone_at: string | null;
+  created_at: string;
 };
 
 type TableDef<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row> };
@@ -185,6 +205,7 @@ export type Database = {
       lead_statuses: TableDef<LeadStatusRow>;
       lead_campaigns: TableDef<LeadCampaignRow>;
       leads: TableDef<LeadRow>;
+      lead_imports: TableDef<LeadImportRow>;
     };
     Enums: {
       commercial_status: CommercialStatus;

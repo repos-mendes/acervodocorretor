@@ -43,8 +43,8 @@ export function criarBanco(migrations = "migrations"): {
           return sqlite.prepare(sql).get(...(params as never[])) ?? null;
         },
         async run() {
-          sqlite.prepare(sql).run(...(params as never[]));
-          return { results: [], success: true, meta: {} };
+          const r = sqlite.prepare(sql).run(...(params as never[]));
+          return { results: [], success: true, meta: { changes: Number(r.changes) } };
         },
       };
       return stmt;

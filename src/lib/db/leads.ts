@@ -24,10 +24,14 @@ export type PedidoDeImportacao = {
   campaignId: string;
   brokerId: string;
   leads: LeadNovo[];
+  /** Nome do arquivo, só para o histórico. */
+  fileName?: string;
+  /** Linhas que a leitura da planilha já descartou no navegador, só para o histórico. */
+  ignoradas?: number;
 };
 
 export type ResultadoImportacao =
-  | { ok: true; inseridos: number; jaExistiam: number }
+  | { ok: true; inseridos: number; jaExistiam: number; importId: string }
   | { ok: false; erro: string };
 
 const texto = (valor: unknown, max: number): string =>
@@ -60,11 +64,11 @@ export async function importarLeads(
 
   const corretor = await db
     .prepare(
-      "SELECT p.id FROM profiles p JOIN user_roles r ON r.user_id = p.id " +
+      "SELECT p.id, p.full_name FROM profiles p JOIN user_roles r ON r.user_id = p.id " +
         "WHERE p.id = ? AND r.role = 'corretor'",
     )
     .bind(texto(pedido.brokerId, 100))
-    .first<{ id: string }>();
+    .first<{ id: string; full_name: string | null }>();
   if (!corretor) return { ok: false, erro: "Corretor não encontrado." };
 
   // Subir a mesma planilha de novo (ou uma versão com linhas a mais) não deve
@@ -101,20 +105,150 @@ export async function importarLeads(
     });
   }
 
+  // O registro do histórico entra ANTES dos leads, porque cada lead aponta
+  // para ele (import_id). Fica registrado mesmo se nada entrou (planilha
+  // repetida): o admin vê que tentou e por que não mudou nada.
   const agora = new Date(inicio).toISOString();
+  const importId = crypto.randomUUID();
+  const ignoradas = Number.isFinite(pedido.ignoradas) ? Math.max(0, Math.trunc(pedido.ignoradas as number)) : 0;
+  await db
+    .prepare(
+      "INSERT INTO lead_imports (id, campaign_id, broker_id, broker_name, file_name, total_rows, " +
+        "inserted, skipped_existing, ignored_rows, created_by, created_at) " +
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(
+      importId,
+      campanha.id,
+      corretor.id,
+      corretor.full_name,
+      texto(pedido.fileName, 200) || null,
+      lista.length,
+      novos.length,
+      jaExistiam,
+      ignoradas,
+      session.userId,
+      agora,
+    )
+    .run();
+
   for (let i = 0; i < novos.length; i += POR_LOTE) {
     const lote = novos.slice(i, i + POR_LOTE);
     await db
       .prepare(
-        "INSERT INTO leads (id, campaign_id, broker_id, name, phone, email, status_id, created_at, updated_at) " +
+        "INSERT INTO leads (id, campaign_id, broker_id, name, phone, email, status_id, import_id, created_at, updated_at) " +
           "SELECT json_extract(value, '$.id'), ?, ?, json_extract(value, '$.name'), " +
-          "json_extract(value, '$.phone'), json_extract(value, '$.email'), NULL, " +
+          "json_extract(value, '$.phone'), json_extract(value, '$.email'), NULL, ?, " +
           "json_extract(value, '$.created_at'), ? " +
           "FROM json_each(?)",
       )
-      .bind(campanha.id, corretor.id, agora, JSON.stringify(lote))
+      .bind(campanha.id, corretor.id, importId, agora, JSON.stringify(lote))
       .run();
   }
 
-  return { ok: true, inseridos: novos.length, jaExistiam };
+  return { ok: true, inseridos: novos.length, jaExistiam, importId };
+}
+
+// ---------------------------------------------------------------------------
+// Transferência de leads entre corretores
+// ---------------------------------------------------------------------------
+
+export type PedidoDeTransferencia = {
+  campaignId: string;
+  fromBrokerId: string;
+  toBrokerId: string;
+  /** Só estes leads (o que o filtro da tela mostra). Sem a lista: todos do corretor na campanha. */
+  leadIds?: string[];
+  /** Devolver o status para "Novo", para o novo corretor começar do zero. */
+  voltarParaNovo?: boolean;
+};
+
+export type ResultadoTransferencia =
+  | { ok: true; transferidos: number; jaTinha: number }
+  | { ok: false; erro: string };
+
+const IDS_POR_LOTE = 500;
+
+export async function transferirLeads(
+  db: D1Database,
+  session: Session,
+  pedido: PedidoDeTransferencia,
+): Promise<ResultadoTransferencia> {
+  if (session.role !== "admin") {
+    return { ok: false, erro: "Só o administrador pode transferir leads." };
+  }
+
+  const campaignId = texto(pedido?.campaignId, 100);
+  const de = texto(pedido?.fromBrokerId, 100);
+  const para = texto(pedido?.toBrokerId, 100);
+  if (!de || !para) return { ok: false, erro: "Escolha os dois corretores." };
+  if (de === para) return { ok: false, erro: "O corretor de destino precisa ser outro." };
+
+  const campanha = await db.prepare("SELECT id FROM lead_campaigns WHERE id = ?").bind(campaignId).first();
+  if (!campanha) return { ok: false, erro: "Campanha não encontrada." };
+
+  const destino = await db
+    .prepare(
+      "SELECT p.id FROM profiles p JOIN user_roles r ON r.user_id = p.id " +
+        "WHERE p.id = ? AND r.role = 'corretor'",
+    )
+    .bind(para)
+    .first();
+  if (!destino) return { ok: false, erro: "Corretor de destino não encontrado." };
+
+  // `null` = todos os leads do corretor de origem nesta campanha.
+  let lotes: (string[] | null)[] = [null];
+  if (Array.isArray(pedido.leadIds)) {
+    const ids = [...new Set(pedido.leadIds.filter((i): i is string => typeof i === "string" && !!i))];
+    if (!ids.length) return { ok: false, erro: "Nenhum lead selecionado." };
+    lotes = [];
+    for (let i = 0; i < ids.length; i += IDS_POR_LOTE) lotes.push(ids.slice(i, i + IDS_POR_LOTE));
+  }
+
+  const condicaoBase = "campaign_id = ? AND broker_id = ?";
+  const contar = async (lote: string[] | null) => {
+    const r = await db
+      .prepare(
+        `SELECT count(*) AS n FROM leads WHERE ${condicaoBase}` +
+          (lote ? " AND id IN (SELECT value FROM json_each(?))" : ""),
+      )
+      .bind(...[campaignId, de, ...(lote ? [JSON.stringify(lote)] : [])])
+      .first<{ n: number }>();
+    return Number(r?.n ?? 0);
+  };
+
+  // O mesmo cliente não pode ficar duas vezes com o corretor de destino. Quem
+  // ele já tem (mesmo telefone, ou mesmo e-mail sem telefone — a regra da
+  // importação) fica com o corretor de origem.
+  const agora = new Date().toISOString();
+  let pedidos = 0;
+  let transferidos = 0;
+  for (const lote of lotes) {
+    pedidos += await contar(lote);
+    const r = await db
+      .prepare(
+        "UPDATE leads SET broker_id = ?, updated_at = ?, " +
+          "status_id = CASE WHEN ? = 1 THEN NULL ELSE status_id END " +
+          `WHERE ${condicaoBase}` +
+          (lote ? " AND id IN (SELECT value FROM json_each(?))" : "") +
+          " AND NOT EXISTS (SELECT 1 FROM leads d WHERE d.campaign_id = leads.campaign_id " +
+          "AND d.broker_id = ? AND COALESCE(d.phone, d.email) = COALESCE(leads.phone, leads.email))",
+      )
+      .bind(
+        ...[
+          para,
+          agora,
+          pedido.voltarParaNovo ? 1 : 0,
+          campaignId,
+          de,
+          ...(lote ? [JSON.stringify(lote)] : []),
+          para,
+        ],
+      )
+      .run();
+    transferidos += Number(r.meta?.changes ?? 0);
+  }
+
+  if (!pedidos) return { ok: false, erro: "Nenhum lead deste corretor encontrado nesta campanha." };
+  return { ok: true, transferidos, jaTinha: pedidos - transferidos };
 }
