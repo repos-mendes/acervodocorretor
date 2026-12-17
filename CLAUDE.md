@@ -180,6 +180,10 @@ O schema vive em `migrations/`, aplicado com `wrangler d1 migrations apply`:
 |---|---|
 | `0001_init.sql` | As 9 tabelas, com as regras do banco (PIN único, papéis válidos, etc.) |
 | `0002_seed.sql` | As 5 categorias de arquivo, os 7 empreendimentos e os 12 scripts |
+| `0003_leads.sql` | Campanhas, leads e status da negociação (com os 5 status iniciais) |
+
+Os testes aplicam **todas** as migrations da pasta, em ordem — uma migration
+nova entra nos testes sozinha.
 
 Diferenças do Postgres que valem lembrar ao escrever SQL aqui: **sem ENUM**
 (virou `TEXT` + `CHECK`), **sem array** (JSON em `TEXT`), **sem booleano**
@@ -217,10 +221,33 @@ a migração não exigisse reescrever as 19 telas.
 | `login.ts` / `password.ts` | Conferência de PIN e senha, bloqueio por tentativas |
 | `session.ts` | O "crachá" assinado de quem está logado (cookie) |
 | `arquivos.ts` | O portão do R2 |
+| `leads.ts` / `leads-fn.ts` | Importação da planilha de leads (só admin, em lote) |
 | `schema.ts` | Lista de tabelas/colunas + conversões |
 | `bindings.ts` | Acesso ao D1 e ao R2 |
 
 ---
+
+### Leads por campanha (feito em 2026-12-17)
+
+O admin cria **campanhas** (Administração › Leads), sobe **uma planilha por
+corretor** em cada campanha e mantém a lista de **status** da negociação. O
+corretor abre "Campanhas de leads" no menu, escolhe a campanha e vê os
+próprios leads (nome, telefone com botão de WhatsApp, e-mail) mudando o status
+de cada um.
+
+- **Regras** (`access.ts`): o corretor só vê os próprios leads, só de campanha
+  ativa, e só altera `status_id`. Não cria, não apaga, não vê campanha em que
+  não tem lead. Para isso foi criada a regra `whereUser` (condição fixa em
+  que cada `?` recebe o id de quem está logado).
+- **Planilha** (`src/lib/planilha.ts`): `.xlsx` e `.csv` (com `;` ou `,`, em
+  UTF-8 ou ANSI), lida **no navegador** com o `jszip` que já existia, com
+  prévia antes de gravar. `.xls` antigo é recusado com instrução.
+- **Importação** (`src/lib/db/leads.ts`): grava em lotes via `json_each`
+  (1.000 leads = 2 consultas, por causa do limite de consultas do D1 gratuito)
+  e não duplica quem já está com aquele corretor na campanha (mesmo telefone,
+  ou mesmo e-mail se não houver telefone).
+- Lead sem status = **"Novo"**. Apagar um status devolve os leads para "Novo";
+  apagar a campanha apaga os leads dela (a tela avisa).
 
 ## ⚠️ Segurança: leia antes de mexer em `access.ts`
 
@@ -241,7 +268,7 @@ teste provavelmente está certo.**
 npm run test
 ```
 
-Quatro suítes, ~119 verificações, sem precisar de servidor nem de internet
+Cinco suítes, ~180 verificações, sem precisar de servidor nem de internet
 (usam `node:sqlite` e um R2 de mentira):
 
 | Suíte | O que garante |
@@ -250,6 +277,7 @@ Quatro suítes, ~119 verificações, sem precisar de servidor nem de internet
 | `tests/acesso.test.ts` | O corretor não vê rascunho, não lê o colega, não escreve o que não deve |
 | `tests/login.test.ts` | PIN, bloqueio em 3 erros, senha do admin cifrada |
 | `tests/arquivos.test.ts` | O portão do R2: sessão, permissões, caminhos maliciosos |
+| `tests/leads.test.ts` | Leitura de .xlsx/.csv, importação em lote, sem duplicar |
 
 O CI roda tudo antes de publicar: teste vermelho não vira deploy.
 

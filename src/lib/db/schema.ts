@@ -118,6 +118,25 @@ export const TABLES: Record<TableName, TableSpec> = {
       "updated_at",
     ],
   },
+  lead_statuses: {
+    columns: [...COMMON, "name", "color", "sort_order"],
+  },
+  lead_campaigns: {
+    columns: [...COMMON, "name", "description", "is_active", "created_by", "updated_at"],
+    bool: ["is_active"],
+  },
+  leads: {
+    columns: [
+      ...COMMON,
+      "campaign_id",
+      "broker_id",
+      "name",
+      "phone",
+      "email",
+      "status_id",
+      "updated_at",
+    ],
+  },
 };
 
 export function isTable(name: string): name is TableName {

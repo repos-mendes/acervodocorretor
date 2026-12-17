@@ -21,8 +21,12 @@ import { Route as AuthenticatedAdminScriptsRouteImport } from './routes/_authent
 import { Route as AuthenticatedAdminUsuariosRouteImport } from './routes/_authenticated/admin/usuarios'
 import { Route as AuthenticatedEmpreendimentosIndexRouteImport } from './routes/_authenticated/empreendimentos/index'
 import { Route as AuthenticatedEmpreendimentosSlugRouteImport } from './routes/_authenticated/empreendimentos/$slug'
+import { Route as AuthenticatedLeadsIndexRouteImport } from './routes/_authenticated/leads/index'
+import { Route as AuthenticatedLeadsIdRouteImport } from './routes/_authenticated/leads/$id'
 import { Route as AuthenticatedAdminEmpreendimentosIndexRouteImport } from './routes/_authenticated/admin/empreendimentos/index'
 import { Route as AuthenticatedAdminEmpreendimentosIdRouteImport } from './routes/_authenticated/admin/empreendimentos/$id'
+import { Route as AuthenticatedAdminLeadsIndexRouteImport } from './routes/_authenticated/admin/leads/index'
+import { Route as AuthenticatedAdminLeadsIdRouteImport } from './routes/_authenticated/admin/leads/$id'
 
 const AuthenticatedRouteRoute = AuthenticatedRouteRouteImport.update({
   id: '/_authenticated',
@@ -88,6 +92,16 @@ const AuthenticatedEmpreendimentosSlugRoute =
     path: '/empreendimentos/$slug',
     getParentRoute: () => AuthenticatedRouteRoute,
   } as any)
+const AuthenticatedLeadsIndexRoute = AuthenticatedLeadsIndexRouteImport.update({
+  id: '/leads/',
+  path: '/leads/',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
+const AuthenticatedLeadsIdRoute = AuthenticatedLeadsIdRouteImport.update({
+  id: '/leads/$id',
+  path: '/leads/$id',
+  getParentRoute: () => AuthenticatedRouteRoute,
+} as any)
 const AuthenticatedAdminEmpreendimentosIndexRoute =
   AuthenticatedAdminEmpreendimentosIndexRouteImport.update({
     id: '/empreendimentos/',
@@ -98,6 +112,18 @@ const AuthenticatedAdminEmpreendimentosIdRoute =
   AuthenticatedAdminEmpreendimentosIdRouteImport.update({
     id: '/empreendimentos/$id',
     path: '/empreendimentos/$id',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminLeadsIndexRoute =
+  AuthenticatedAdminLeadsIndexRouteImport.update({
+    id: '/leads/',
+    path: '/leads/',
+    getParentRoute: () => AuthenticatedAdminRouteRoute,
+  } as any)
+const AuthenticatedAdminLeadsIdRoute =
+  AuthenticatedAdminLeadsIdRouteImport.update({
+    id: '/leads/$id',
+    path: '/leads/$id',
     getParentRoute: () => AuthenticatedAdminRouteRoute,
   } as any)
 
@@ -111,10 +137,14 @@ export interface FileRoutesByFullPath {
   '/admin/scripts': typeof AuthenticatedAdminScriptsRoute
   '/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/empreendimentos/$slug': typeof AuthenticatedEmpreendimentosSlugRoute
+  '/leads/$id': typeof AuthenticatedLeadsIdRoute
   '/admin/': typeof AuthenticatedAdminIndexRoute
   '/empreendimentos/': typeof AuthenticatedEmpreendimentosIndexRoute
+  '/leads/': typeof AuthenticatedLeadsIndexRoute
   '/admin/empreendimentos/$id': typeof AuthenticatedAdminEmpreendimentosIdRoute
+  '/admin/leads/$id': typeof AuthenticatedAdminLeadsIdRoute
   '/admin/empreendimentos/': typeof AuthenticatedAdminEmpreendimentosIndexRoute
+  '/admin/leads/': typeof AuthenticatedAdminLeadsIndexRoute
 }
 export interface FileRoutesByTo {
   '/auth': typeof AuthRoute
@@ -125,10 +155,14 @@ export interface FileRoutesByTo {
   '/admin/scripts': typeof AuthenticatedAdminScriptsRoute
   '/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/empreendimentos/$slug': typeof AuthenticatedEmpreendimentosSlugRoute
+  '/leads/$id': typeof AuthenticatedLeadsIdRoute
   '/admin': typeof AuthenticatedAdminIndexRoute
   '/empreendimentos': typeof AuthenticatedEmpreendimentosIndexRoute
+  '/leads': typeof AuthenticatedLeadsIndexRoute
   '/admin/empreendimentos/$id': typeof AuthenticatedAdminEmpreendimentosIdRoute
+  '/admin/leads/$id': typeof AuthenticatedAdminLeadsIdRoute
   '/admin/empreendimentos': typeof AuthenticatedAdminEmpreendimentosIndexRoute
+  '/admin/leads': typeof AuthenticatedAdminLeadsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -142,10 +176,14 @@ export interface FileRoutesById {
   '/_authenticated/admin/scripts': typeof AuthenticatedAdminScriptsRoute
   '/_authenticated/admin/usuarios': typeof AuthenticatedAdminUsuariosRoute
   '/_authenticated/empreendimentos/$slug': typeof AuthenticatedEmpreendimentosSlugRoute
+  '/_authenticated/leads/$id': typeof AuthenticatedLeadsIdRoute
   '/_authenticated/admin/': typeof AuthenticatedAdminIndexRoute
   '/_authenticated/empreendimentos/': typeof AuthenticatedEmpreendimentosIndexRoute
+  '/_authenticated/leads/': typeof AuthenticatedLeadsIndexRoute
   '/_authenticated/admin/empreendimentos/$id': typeof AuthenticatedAdminEmpreendimentosIdRoute
+  '/_authenticated/admin/leads/$id': typeof AuthenticatedAdminLeadsIdRoute
   '/_authenticated/admin/empreendimentos/': typeof AuthenticatedAdminEmpreendimentosIndexRoute
+  '/_authenticated/admin/leads/': typeof AuthenticatedAdminLeadsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -159,10 +197,14 @@ export interface FileRouteTypes {
     | '/admin/scripts'
     | '/admin/usuarios'
     | '/empreendimentos/$slug'
+    | '/leads/$id'
     | '/admin/'
     | '/empreendimentos/'
+    | '/leads/'
     | '/admin/empreendimentos/$id'
+    | '/admin/leads/$id'
     | '/admin/empreendimentos/'
+    | '/admin/leads/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/auth'
@@ -173,10 +215,14 @@ export interface FileRouteTypes {
     | '/admin/scripts'
     | '/admin/usuarios'
     | '/empreendimentos/$slug'
+    | '/leads/$id'
     | '/admin'
     | '/empreendimentos'
+    | '/leads'
     | '/admin/empreendimentos/$id'
+    | '/admin/leads/$id'
     | '/admin/empreendimentos'
+    | '/admin/leads'
   id:
     | '__root__'
     | '/_authenticated'
@@ -189,10 +235,14 @@ export interface FileRouteTypes {
     | '/_authenticated/admin/scripts'
     | '/_authenticated/admin/usuarios'
     | '/_authenticated/empreendimentos/$slug'
+    | '/_authenticated/leads/$id'
     | '/_authenticated/admin/'
     | '/_authenticated/empreendimentos/'
+    | '/_authenticated/leads/'
     | '/_authenticated/admin/empreendimentos/$id'
+    | '/_authenticated/admin/leads/$id'
     | '/_authenticated/admin/empreendimentos/'
+    | '/_authenticated/admin/leads/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -286,6 +336,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedEmpreendimentosSlugRouteImport
       parentRoute: typeof AuthenticatedRouteRoute
     }
+    '/_authenticated/leads/': {
+      id: '/_authenticated/leads/'
+      path: '/leads'
+      fullPath: '/leads/'
+      preLoaderRoute: typeof AuthenticatedLeadsIndexRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
+    '/_authenticated/leads/$id': {
+      id: '/_authenticated/leads/$id'
+      path: '/leads/$id'
+      fullPath: '/leads/$id'
+      preLoaderRoute: typeof AuthenticatedLeadsIdRouteImport
+      parentRoute: typeof AuthenticatedRouteRoute
+    }
     '/_authenticated/admin/empreendimentos/': {
       id: '/_authenticated/admin/empreendimentos/'
       path: '/empreendimentos'
@@ -300,6 +364,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAdminEmpreendimentosIdRouteImport
       parentRoute: typeof AuthenticatedAdminRouteRoute
     }
+    '/_authenticated/admin/leads/': {
+      id: '/_authenticated/admin/leads/'
+      path: '/leads'
+      fullPath: '/admin/leads/'
+      preLoaderRoute: typeof AuthenticatedAdminLeadsIndexRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
+    '/_authenticated/admin/leads/$id': {
+      id: '/_authenticated/admin/leads/$id'
+      path: '/leads/$id'
+      fullPath: '/admin/leads/$id'
+      preLoaderRoute: typeof AuthenticatedAdminLeadsIdRouteImport
+      parentRoute: typeof AuthenticatedAdminRouteRoute
+    }
   }
 }
 
@@ -309,7 +387,9 @@ interface AuthenticatedAdminRouteRouteChildren {
   AuthenticatedAdminUsuariosRoute: typeof AuthenticatedAdminUsuariosRoute
   AuthenticatedAdminIndexRoute: typeof AuthenticatedAdminIndexRoute
   AuthenticatedAdminEmpreendimentosIdRoute: typeof AuthenticatedAdminEmpreendimentosIdRoute
+  AuthenticatedAdminLeadsIdRoute: typeof AuthenticatedAdminLeadsIdRoute
   AuthenticatedAdminEmpreendimentosIndexRoute: typeof AuthenticatedAdminEmpreendimentosIndexRoute
+  AuthenticatedAdminLeadsIndexRoute: typeof AuthenticatedAdminLeadsIndexRoute
 }
 
 const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren =
@@ -320,8 +400,10 @@ const AuthenticatedAdminRouteRouteChildren: AuthenticatedAdminRouteRouteChildren
     AuthenticatedAdminIndexRoute: AuthenticatedAdminIndexRoute,
     AuthenticatedAdminEmpreendimentosIdRoute:
       AuthenticatedAdminEmpreendimentosIdRoute,
+    AuthenticatedAdminLeadsIdRoute: AuthenticatedAdminLeadsIdRoute,
     AuthenticatedAdminEmpreendimentosIndexRoute:
       AuthenticatedAdminEmpreendimentosIndexRoute,
+    AuthenticatedAdminLeadsIndexRoute: AuthenticatedAdminLeadsIndexRoute,
   }
 
 const AuthenticatedAdminRouteRouteWithChildren =
@@ -335,7 +417,9 @@ interface AuthenticatedRouteRouteChildren {
   AuthenticatedScriptsRoute: typeof AuthenticatedScriptsRoute
   AuthenticatedIndexRoute: typeof AuthenticatedIndexRoute
   AuthenticatedEmpreendimentosSlugRoute: typeof AuthenticatedEmpreendimentosSlugRoute
+  AuthenticatedLeadsIdRoute: typeof AuthenticatedLeadsIdRoute
   AuthenticatedEmpreendimentosIndexRoute: typeof AuthenticatedEmpreendimentosIndexRoute
+  AuthenticatedLeadsIndexRoute: typeof AuthenticatedLeadsIndexRoute
 }
 
 const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
@@ -344,8 +428,10 @@ const AuthenticatedRouteRouteChildren: AuthenticatedRouteRouteChildren = {
   AuthenticatedScriptsRoute: AuthenticatedScriptsRoute,
   AuthenticatedIndexRoute: AuthenticatedIndexRoute,
   AuthenticatedEmpreendimentosSlugRoute: AuthenticatedEmpreendimentosSlugRoute,
+  AuthenticatedLeadsIdRoute: AuthenticatedLeadsIdRoute,
   AuthenticatedEmpreendimentosIndexRoute:
     AuthenticatedEmpreendimentosIndexRoute,
+  AuthenticatedLeadsIndexRoute: AuthenticatedLeadsIndexRoute,
 }
 
 const AuthenticatedRouteRouteWithChildren =

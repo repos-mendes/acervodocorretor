@@ -4,8 +4,15 @@
 // o node:sqlite testa o SQL de fato — não uma imitação dele.
 
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import type { D1Database } from "@/lib/db/bindings";
+
+/** Todas as migrations da pasta, na ordem do número (0001, 0002, ...). */
+export function listarMigrations(pasta = "migrations"): string[] {
+  return readdirSync(pasta)
+    .filter((f) => f.endsWith(".sql"))
+    .sort();
+}
 
 export function criarBanco(migrations = "migrations"): {
   sqlite: DatabaseSync;
@@ -13,7 +20,7 @@ export function criarBanco(migrations = "migrations"): {
 } {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON;");
-  for (const arquivo of ["0001_init.sql", "0002_seed.sql"]) {
+  for (const arquivo of listarMigrations(migrations)) {
     sqlite.exec(readFileSync(`${migrations}/${arquivo}`, "utf8"));
   }
 
@@ -42,7 +49,12 @@ export function criarBanco(migrations = "migrations"): {
       };
       return stmt;
     },
-    batch: async () => [],
+    // Como o D1: executa os comandos em ordem e devolve um resultado por comando.
+    async batch(stmts: Array<{ run(): Promise<unknown> }>) {
+      const out = [];
+      for (const s of stmts) out.push(await s.run());
+      return out;
+    },
   } as unknown as D1Database;
 
   return { sqlite, DB };

@@ -15,6 +15,7 @@
 // certo e a mudança abriu uma porta que devia estar fechada.
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
+import { listarMigrations } from "./apoio";
 import { executeQuery, DeniedError, type QueryRequest } from "@/lib/db/query";
 import type { Session } from "@/lib/db/session";
 
@@ -53,7 +54,7 @@ function d1(sqlite: DatabaseSync) {
 
 const sqlite = new DatabaseSync(":memory:");
 sqlite.exec("PRAGMA foreign_keys = ON;");
-for (const f of ["0001_init.sql", "0002_seed.sql"]) {
+for (const f of listarMigrations(MIGRATIONS)) {
   sqlite.exec(readFileSync(`${MIGRATIONS}/${f}`, "utf8"));
 }
 const DB = d1(sqlite) as never;
@@ -342,6 +343,141 @@ checa(
   "categoria veio junto",
   primeiro?.file_categories?.name === "Book",
   JSON.stringify(primeiro?.file_categories),
+);
+
+console.log("\n=== LEADS: cada corretor so ve e so mexe nos proprios ===");
+sqlite.exec(`
+  INSERT INTO lead_campaigns (id, name, is_active) VALUES
+    ('camp-ativa', 'Feirao', 1),
+    ('camp-bruno', 'So do Bruno', 1),
+    ('camp-inativa', 'Encerrada', 0);
+  INSERT INTO leads (id, campaign_id, broker_id, name, phone) VALUES
+    ('lead-ana-1',  'camp-ativa',   'u-ana',   'Cliente da Ana 1', '77911110001'),
+    ('lead-ana-2',  'camp-ativa',   'u-ana',   'Cliente da Ana 2', '77911110002'),
+    ('lead-bruno',  'camp-ativa',   'u-bruno', 'Cliente do Bruno', '77922220001'),
+    ('lead-bruno2', 'camp-bruno',   'u-bruno', 'Outro do Bruno',   '77922220002'),
+    ('lead-ana-old','camp-inativa', 'u-ana',   'Lead antigo',      '77911110009');
+`);
+
+const leadsAna = linhas(await executeQuery(q({ table: "leads" }), ana, DB)) as Record<string, string>[];
+checa(
+  "corretor ve so os proprios leads, de campanha ativa",
+  leadsAna.length === 2 && leadsAna.every((l) => l.broker_id === "u-ana"),
+  leadsAna.map((l) => l.id).join(","),
+);
+checa(
+  "corretor pedindo os leads do colega pelo filtro recebe vazio",
+  linhas(
+    await executeQuery(q({ table: "leads", filters: [{ col: "broker_id", opr: "eq", val: "u-bruno" }] }), ana, DB),
+  ).length === 0,
+);
+checa(
+  "lead de campanha desativada some para o corretor",
+  linhas(
+    await executeQuery(q({ table: "leads", filters: [{ col: "id", opr: "eq", val: "lead-ana-old" }] }), ana, DB),
+  ).length === 0,
+);
+checa("admin ve todos os leads", linhas(await executeQuery(q({ table: "leads" }), lucas, DB)).length === 5);
+
+const campsAna = linhas(await executeQuery(q({ table: "lead_campaigns" }), ana, DB)) as Record<string, string>[];
+checa(
+  "corretor ve so campanhas ativas em que tem lead (nem o nome das do colega)",
+  campsAna.length === 1 && campsAna[0].id === "camp-ativa",
+  campsAna.map((c) => c.id).join(","),
+);
+checa(
+  "contagem de campanhas tambem respeita a regra",
+  (await executeQuery(q({ table: "lead_campaigns", count: true, head: true }), ana, DB)).count === 1,
+);
+checa(
+  "admin ve as 3 campanhas",
+  linhas(await executeQuery(q({ table: "lead_campaigns" }), lucas, DB)).length === 3,
+);
+checa(
+  "corretor le a lista de status",
+  linhas(await executeQuery(q({ table: "lead_statuses" }), ana, DB)).length === 5,
+);
+
+// Ana muda o status do proprio lead e tenta, junto, trocar nome e dono.
+await executeQuery(
+  q({
+    table: "leads",
+    op: "update",
+    filters: [{ col: "id", opr: "eq", val: "lead-ana-1" }],
+    payload: { status_id: "st-em-negociacao", name: "ALTERADO", broker_id: "u-bruno" },
+  }),
+  ana,
+  DB,
+);
+const leadAna = sqlite.prepare("SELECT * FROM leads WHERE id='lead-ana-1'").get() as Record<string, string>;
+checa("corretor muda o status do proprio lead", leadAna.status_id === "st-em-negociacao", leadAna.status_id);
+checa("mas NAO muda o nome (coluna fora da lista)", leadAna.name === "Cliente da Ana 1", leadAna.name);
+checa("nem passa o lead para outro corretor", leadAna.broker_id === "u-ana", leadAna.broker_id);
+
+await executeQuery(
+  q({
+    table: "leads",
+    op: "update",
+    filters: [{ col: "id", opr: "eq", val: "lead-bruno" }],
+    payload: { status_id: "st-sem-perfil" },
+  }),
+  ana,
+  DB,
+);
+const leadBruno = sqlite.prepare("SELECT status_id FROM leads WHERE id='lead-bruno'").get() as Record<string, string | null>;
+checa("corretor NAO muda o status do lead do colega", leadBruno.status_id === null, String(leadBruno.status_id));
+
+await executeQuery(
+  q({
+    table: "leads",
+    op: "update",
+    filters: [{ col: "id", opr: "eq", val: "lead-ana-old" }],
+    payload: { status_id: "st-sem-perfil" },
+  }),
+  ana,
+  DB,
+);
+const leadVelho = sqlite.prepare("SELECT status_id FROM leads WHERE id='lead-ana-old'").get() as Record<string, string | null>;
+checa("nem o de campanha desativada", leadVelho.status_id === null, String(leadVelho.status_id));
+
+await barrado(
+  "corretor criando lead",
+  q({ table: "leads", op: "insert", payload: { campaign_id: "camp-ativa", broker_id: "u-ana", name: "X" } }),
+  ana,
+);
+await barrado(
+  "corretor apagando lead",
+  q({ table: "leads", op: "delete", filters: [{ col: "id", opr: "eq", val: "lead-ana-2" }] }),
+  ana,
+);
+await barrado("corretor criando status", q({ table: "lead_statuses", op: "insert", payload: { name: "Meu" } }), ana);
+await barrado(
+  "corretor apagando status",
+  q({ table: "lead_statuses", op: "delete", filters: [{ col: "id", opr: "eq", val: "st-pre-cadastro" }] }),
+  ana,
+);
+await barrado(
+  "corretor criando campanha",
+  q({ table: "lead_campaigns", op: "insert", payload: { name: "Minha" } }),
+  ana,
+);
+await barrado(
+  "corretor reativando campanha",
+  q({
+    table: "lead_campaigns",
+    op: "update",
+    filters: [{ col: "id", opr: "eq", val: "camp-inativa" }],
+    payload: { is_active: true },
+  }),
+  ana,
+);
+
+const comCorretor = linhas(
+  await executeQuery(q({ table: "leads", embeds: ["profiles", "lead_campaigns"] }), ana, DB),
+) as Record<string, Record<string, string> | null>[];
+checa(
+  "tabelas embutidas no lead obedecem a regra (corretor ve o proprio perfil e a campanha)",
+  comCorretor.every((l) => l.profiles?.id === "u-ana" && l.lead_campaigns?.id === "camp-ativa"),
 );
 
 console.log("\n=== CONTAGEM ===");

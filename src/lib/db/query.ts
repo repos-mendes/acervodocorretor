@@ -48,6 +48,7 @@ export type QueryResponse = {
 const FK_MAP: Partial<Record<TableName, Record<string, string>>> = {
   development_files: { file_categories: "category_id", developments: "development_id" },
   file_downloads: { developments: "development_id", development_files: "file_id" },
+  leads: { lead_statuses: "status_id", lead_campaigns: "campaign_id", profiles: "broker_id" },
 };
 
 /** Operação barrada por regra de acesso ou por nome inválido. */
@@ -82,15 +83,34 @@ function buildWhere(
     params.push(toDb(table, col, f.val));
   }
 
-  // As duas linhas abaixo são a barreira do corretor. Elas entram SEMPRE,
-  // depois dos filtros da tela, unidas por AND — não há como a tela removê-las.
+  // As linhas abaixo são a barreira do corretor. Elas entram SEMPRE, depois
+  // dos filtros da tela, unidas por AND — não há como a tela removê-las.
+  const barreira = ruleConditions(table, rule, session);
+  parts.push(...barreira.parts);
+  params.push(...barreira.params);
+
+  return { sql: parts.length ? ` WHERE ${parts.join(" AND ")}` : "", params };
+}
+
+/** As condições fixas da regra de acesso, com o id de quem está logado. */
+function ruleConditions(
+  table: TableName,
+  rule: AllowedRule,
+  session: Session,
+): { parts: string[]; params: unknown[] } {
+  const parts: string[] = [];
+  const params: unknown[] = [];
   if (rule.where) parts.push(`(${rule.where})`);
+  if (rule.whereUser) {
+    parts.push(`(${rule.whereUser})`);
+    const lacunas = rule.whereUser.split("?").length - 1;
+    for (let i = 0; i < lacunas; i++) params.push(session.userId);
+  }
   if (rule.self) {
     parts.push(`${table}.${rule.self} = ?`);
     params.push(session.userId);
   }
-
-  return { sql: parts.length ? ` WHERE ${parts.join(" AND ")}` : "", params };
+  return { parts, params };
 }
 
 function buildOrder(table: TableName, orders: QueryRequest["orders"]): string {
@@ -250,13 +270,9 @@ async function attachEmbeds(
       continue;
     }
 
-    const conds = [`${embed}.id IN (${ids.map(() => "?").join(", ")})`];
-    const params: unknown[] = [...ids];
-    if (rule.where) conds.push(`(${rule.where})`);
-    if (rule.self) {
-      conds.push(`${embed}.${rule.self} = ?`);
-      params.push(session.userId);
-    }
+    const barreira = ruleConditions(embed, rule, session);
+    const conds = [`${embed}.id IN (${ids.map(() => "?").join(", ")})`, ...barreira.parts];
+    const params: unknown[] = [...ids, ...barreira.params];
 
     const { results } = await db
       .prepare(`SELECT ${embed}.* FROM ${embed} WHERE ${conds.join(" AND ")}`)

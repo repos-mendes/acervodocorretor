@@ -135,6 +135,40 @@ export type ScriptRow = {
   updated_at: string;
 };
 
+// Leads por campanha: o admin sobe uma planilha por corretor e o corretor
+// acompanha cada lead mudando o status.
+export type LeadStatusRow = {
+  id: string;
+  name: string;
+  /** Nome de uma cor da paleta de src/lib/leads.ts (ex.: "blue"). */
+  color: string;
+  sort_order: number;
+  created_at: string;
+};
+
+export type LeadCampaignRow = {
+  id: string;
+  name: string;
+  description: string | null;
+  is_active: boolean;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type LeadRow = {
+  id: string;
+  campaign_id: string;
+  broker_id: string;
+  name: string;
+  phone: string | null;
+  email: string | null;
+  /** `null` = "Novo": ninguém mexeu no lead ainda. */
+  status_id: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 type TableDef<Row> = { Row: Row; Insert: Partial<Row>; Update: Partial<Row> };
 
 export type Database = {
@@ -148,6 +182,9 @@ export type Database = {
       file_downloads: TableDef<FileDownloadRow>;
       development_views: TableDef<DevelopmentViewRow>;
       scripts: TableDef<ScriptRow>;
+      lead_statuses: TableDef<LeadStatusRow>;
+      lead_campaigns: TableDef<LeadCampaignRow>;
+      leads: TableDef<LeadRow>;
     };
     Enums: {
       commercial_status: CommercialStatus;

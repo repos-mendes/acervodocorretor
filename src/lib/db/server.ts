@@ -29,6 +29,9 @@ function traduzirErroDoBanco(erro: unknown): string {
   if (texto.includes("file_categories.name")) {
     return "Já existe uma categoria com esse nome.";
   }
+  if (texto.includes("lead_statuses.name")) {
+    return "Já existe um status com esse nome.";
+  }
   if (texto.includes("FOREIGN KEY")) {
     return "Este registro está ligado a outro e não pode ser alterado assim.";
   }

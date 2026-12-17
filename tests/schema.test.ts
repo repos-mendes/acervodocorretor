@@ -6,6 +6,7 @@
 // Rodar:  npm run test
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
+import { listarMigrations } from "./apoio";
 
 const MIGRATIONS = process.argv[2] ?? "migrations";
 
@@ -28,7 +29,7 @@ function rejeita(rotulo: string, sql: string) {
 const conta = (sql: string) => Number(Object.values(db.prepare(sql).get() as object)[0]);
 
 console.log("=== aplicando as migrations ===");
-for (const f of ["0001_init.sql", "0002_seed.sql"]) {
+for (const f of listarMigrations(MIGRATIONS)) {
   db.exec(readFileSync(`${MIGRATIONS}/${f}`, "utf8"));
   console.log(`ok   ${f}`);
 }
@@ -91,6 +92,40 @@ checa(
   "apagar empreendimento leva os scripts dele junto",
   conta("SELECT count(*) FROM scripts") === antes - 1,
 );
+
+console.log("\n=== leads (0003) ===");
+checa("5 status iniciais", conta("SELECT count(*) FROM lead_statuses") === 5);
+db.exec(readFileSync(`${MIGRATIONS}/0003_leads.sql`, "utf8"));
+checa("rodar de novo nao duplica os status", conta("SELECT count(*) FROM lead_statuses") === 5);
+rejeita(
+  "status com nome repetido",
+  "INSERT INTO lead_statuses (id, name) VALUES ('st-x', 'Em negociação')",
+);
+db.exec(`
+  INSERT INTO lead_campaigns (id, name) VALUES ('camp-1', 'Feirao');
+  INSERT INTO leads (id, campaign_id, broker_id, name, phone, status_id)
+    VALUES ('l1', 'camp-1', 'p1', 'Maria', '77999990000', 'st-pre-cadastro'),
+           ('l2', 'camp-1', 'p1', 'Joao',  '77999990001', NULL);
+`);
+rejeita(
+  "lead de campanha inexistente",
+  "INSERT INTO leads (id, campaign_id, broker_id, name) VALUES ('lx','nao-existe','p1','X')",
+);
+rejeita(
+  "lead de corretor inexistente",
+  "INSERT INTO leads (id, campaign_id, broker_id, name) VALUES ('lx','camp-1','nao-existe','X')",
+);
+rejeita(
+  "lead com status inexistente",
+  "INSERT INTO leads (id, campaign_id, broker_id, name, status_id) VALUES ('lx','camp-1','p1','X','st-nao')",
+);
+db.exec("DELETE FROM lead_statuses WHERE id = 'st-pre-cadastro'");
+checa(
+  "apagar um status devolve os leads para Novo (sem apagar o lead)",
+  conta("SELECT count(*) FROM leads WHERE id = 'l1' AND status_id IS NULL") === 1,
+);
+db.exec("DELETE FROM lead_campaigns WHERE id = 'camp-1'");
+checa("apagar a campanha apaga os leads dela", conta("SELECT count(*) FROM leads") === 0);
 
 console.log(`\n${falhas === 0 ? "TODOS OS TESTES PASSARAM" : `${falhas} FALHA(S)`}`);
 process.exit(falhas === 0 ? 0 : 1);

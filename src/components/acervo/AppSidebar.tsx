@@ -1,7 +1,7 @@
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   Home, Building2, Shield, MessageSquareText,
-  Users, Tag, LayoutDashboard,
+  Users, Tag, LayoutDashboard, Megaphone,
 } from "lucide-react";
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
@@ -15,6 +15,7 @@ type NavItem = { title: string; url: string; icon: typeof Home; exact?: boolean 
 const brokerItems: NavItem[] = [
   { title: "Empreendimentos", url: "/empreendimentos", icon: Building2 },
   { title: "Scripts", url: "/scripts", icon: MessageSquareText },
+  { title: "Campanhas de leads", url: "/leads", icon: Megaphone },
 ];
 
 const adminItems: NavItem[] = [
@@ -22,6 +23,7 @@ const adminItems: NavItem[] = [
   { title: "Empreendimentos", url: "/admin/empreendimentos", icon: Building2 },
   { title: "Categorias", url: "/admin/categorias", icon: Tag },
   { title: "Scripts", url: "/admin/scripts", icon: MessageSquareText },
+  { title: "Leads", url: "/admin/leads", icon: Megaphone },
   { title: "Usuários", url: "/admin/usuarios", icon: Users },
 ];
 

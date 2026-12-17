@@ -21,6 +21,12 @@ export type Rule =
   | {
       /** Condição SQL fixa somada ao WHERE. Sem entrada do usuário, nunca. */
       where?: string;
+      /**
+       * Como `where`, mas cada `?` do texto é preenchido pelo servidor com o
+       * id de quem está logado. Serve para regras do tipo "existe um lead meu
+       * nesta campanha", que dependem de outra tabela. O texto continua fixo.
+       */
+      whereUser?: string;
       /** Coluna que precisa ser igual ao id de quem está logado. */
       self?: string;
       /** Colunas que podem ser gravadas. Ausente = todas. */
@@ -34,6 +40,9 @@ export type Rule =
 const devPublicado = (coluna: string) =>
   `(${coluna} IS NULL OR EXISTS (SELECT 1 FROM developments d ` +
   `WHERE d.id = ${coluna} AND d.publication_status = 'published'))`;
+
+const campanhaAtiva =
+  "EXISTS (SELECT 1 FROM lead_campaigns c WHERE c.id = leads.campaign_id AND c.is_active = 1)";
 
 const CORRETOR: Partial<Record<TableName, Partial<Record<Operation, Rule>>>> = {
   profiles: {
@@ -70,6 +79,29 @@ const CORRETOR: Partial<Record<TableName, Partial<Record<Operation, Rule>>>> = {
   },
   development_views: {
     insert: { forceSelf: ["user_id"] },
+  },
+
+  // ---- Leads ----
+  // A lista de status é a mesma para todos e só o admin a altera.
+  lead_statuses: {
+    select: {},
+  },
+  lead_campaigns: {
+    // Só campanhas ativas em que ele tem pelo menos um lead: um corretor não
+    // descobre nem o nome das campanhas dos colegas.
+    select: {
+      where: "lead_campaigns.is_active = 1",
+      whereUser:
+        "EXISTS (SELECT 1 FROM leads l WHERE l.campaign_id = lead_campaigns.id AND l.broker_id = ?)",
+    },
+  },
+  leads: {
+    // Só os próprios leads, e só de campanha ativa (desativar a campanha
+    // esconde os leads dela, como despublicar esconde os materiais).
+    select: { self: "broker_id", where: campanhaAtiva },
+    // Ele só mexe no status. Nome, telefone e a quem o lead pertence são do
+    // admin — e o `self` impede de alterar o lead de um colega.
+    update: { self: "broker_id", where: campanhaAtiva, columns: ["status_id"] },
   },
 };
 

@@ -25,7 +25,7 @@ const RAIZ = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const SAIDA = resolve(RAIZ, "node_modules/.tmp");
 
 // A ordem importa para a leitura: do banco para cima.
-const TODAS = ["schema", "acesso", "login", "arquivos"];
+const TODAS = ["schema", "acesso", "login", "arquivos", "leads"];
 
 const pedidas = process.argv.slice(2);
 const suites = pedidas.length ? pedidas : TODAS;
