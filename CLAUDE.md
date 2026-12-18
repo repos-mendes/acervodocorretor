@@ -33,12 +33,8 @@ deploy) e o site respondendo:
 
 Detalhes de funcionamento em "Leads por campanha", mais abaixo.
 
-**Pendente:** o Lucas ainda **não clicou nas telas de leads no ar** — os
-testes usam banco de mentira. Roteiro sugerido: criar uma campanha, importar o
-"Baixar modelo" para um corretor, entrar com o PIN dele, mudar um status;
-depois conferir histórico, transferência e "Desfazer" numa campanha de teste.
-Também não foi conferido direto no D1 de produção (o `wrangler` desta máquina
-estava deslogado); a etapa "Atualizar o banco (D1)" do CI passou nas três.
+**Validado em uso real (18/12/2026):** o Lucas confirmou que os leads estão
+rodando no ar e os corretores já estão usando, sem problemas.
 
 ### Infraestrutura (provisionada em 28/07)
 
