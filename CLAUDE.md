@@ -279,9 +279,10 @@ de cada um.
   "Novo". Contato que o destino já tem (mesma regra de duplicado da
   importação) fica com a origem. Um `UPDATE` por lote de 500 ids.
 - **Notas** (18/12/2026): coluna "Notas" nas duas telas (no admin, no lugar
-  de "Atualizado"). Campo de uma linha na própria tabela
-  (`components/acervo/LeadNote.tsx`): salva ao sair do campo ou com Enter, Esc
-  desfaz. Até 500 caracteres (o banco recusa mais). A nota acompanha o lead
+  de "Atualizado"), em estilo **post-it** (`components/acervo/LeadNote.tsx`):
+  bilhete amarelo de letra pequena na linha (ou "+ Nota"); clicar abre o
+  bilhete para escrever. Salva ao fechar (clicar fora, "Pronto" ou
+  Ctrl+Enter); Esc fecha sem salvar. Até 500 caracteres (o banco recusa mais). A nota acompanha o lead
   numa transferência.
 - Lead sem status = **"Novo"**. Apagar um status devolve os leads para "Novo";
   apagar a campanha apaga os leads dela (a tela avisa).
