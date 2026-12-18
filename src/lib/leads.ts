@@ -1,6 +1,6 @@
 // Apoio às telas de leads: cores dos status, telefone e links de contato.
 
-import type { LeadStatusRow } from "@/lib/db/types";
+import type { LeadRow, LeadStatusRow } from "@/lib/db/types";
 
 // O banco guarda só o NOME da cor; as classes ficam aqui, escritas por
 // inteiro, porque o Tailwind só gera as classes que encontra no código.
@@ -83,3 +83,56 @@ export function linkDoWhatsApp(digitos: string | null): string | null {
   if (digitos.length >= 12) return `https://wa.me/${digitos}`;
   return null;
 }
+
+// ---------------------------------------------------------------------------
+// Painel da campanha (admin): os números gerais e por corretor.
+
+type LeadParaResumo = Pick<LeadRow, "broker_id" | "status_id" | "notes" | "created_at" | "updated_at">;
+
+export type ResumoDeLeads = {
+  total: number;
+  /** Quantos em cada status; a chave é a de `chaveDoStatus` (VALOR_NOVO = "Novo"). */
+  porStatus: Map<string, number>;
+  /** Leads que já saíram de "Novo". */
+  trabalhados: number;
+  comNota: number;
+  /**
+   * A última vez que algum lead mudou depois de chegar (status, nota ou
+   * transferência). `null` se ninguém mexeu em nada ainda.
+   */
+  ultimaMudanca: string | null;
+};
+
+export function resumirLeads(leads: LeadParaResumo[], statuses: LeadStatusRow[]): ResumoDeLeads {
+  const porStatus = new Map<string, number>();
+  let trabalhados = 0;
+  let comNota = 0;
+  let ultimaMudanca: string | null = null;
+  for (const l of leads) {
+    const k = chaveDoStatus(l.status_id, statuses);
+    porStatus.set(k, (porStatus.get(k) ?? 0) + 1);
+    if (k !== VALOR_NOVO) trabalhados++;
+    if (l.notes) comNota++;
+    // Datas ISO comparam certo como texto.
+    if (l.updated_at > l.created_at && (!ultimaMudanca || l.updated_at > ultimaMudanca)) {
+      ultimaMudanca = l.updated_at;
+    }
+  }
+  return { total: leads.length, porStatus, trabalhados, comNota, ultimaMudanca };
+}
+
+/** Um resumo por corretor, do que tem mais leads para o que tem menos. */
+export function resumirPorCorretor(leads: LeadParaResumo[], statuses: LeadStatusRow[]) {
+  const grupos = new Map<string, LeadParaResumo[]>();
+  for (const l of leads) {
+    const g = grupos.get(l.broker_id);
+    if (g) g.push(l);
+    else grupos.set(l.broker_id, [l]);
+  }
+  return [...grupos]
+    .map(([brokerId, doCorretor]) => ({ brokerId, ...resumirLeads(doCorretor, statuses) }))
+    .sort((a, b) => b.total - a.total);
+}
+
+/** Parte do todo, em % inteiro (0 quando não há todo). */
+export const porcento = (parte: number, todo: number) => (todo ? Math.round((parte / todo) * 100) : 0);

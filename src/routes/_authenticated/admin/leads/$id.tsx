@@ -15,10 +15,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { LeadStatusSelect, StatusFilterChips } from "@/components/acervo/LeadStatus";
 import { LeadNoteInput } from "@/components/acervo/LeadNote";
+import { PainelDaCampanha } from "@/components/acervo/LeadDashboard";
 import { ErroDePlanilha, extrairLeads, lerPlanilha, somenteDigitos, type LeituraDeLeads } from "@/lib/planilha";
 import { chaveDoStatus, formatarTelefone } from "@/lib/leads";
 import { formatDate, formatDateTime } from "@/lib/format";
-import { ArrowLeft, Upload, Trash2, Search, FileSpreadsheet, Loader2, Download, AlertTriangle, Users, History, Undo2, ArrowRightLeft } from "lucide-react";
+import { ArrowLeft, Upload, Trash2, Search, FileSpreadsheet, Loader2, Download, AlertTriangle, Users, History, Undo2, ArrowRightLeft, BarChart3 } from "lucide-react";
 import { toast } from "sonner";
 import type { LeadCampaignRow, LeadImportRow, LeadRow, LeadStatusRow, ProfileRow } from "@/lib/db/types";
 
@@ -200,7 +201,14 @@ function AdminCampaignPage() {
           <TabsTrigger value="historico">
             <History className="mr-1.5 h-4 w-4" /> Histórico de importações ({importacoes?.length ?? 0})
           </TabsTrigger>
+          <TabsTrigger value="painel">
+            <BarChart3 className="mr-1.5 h-4 w-4" /> Painel
+          </TabsTrigger>
         </TabsList>
+
+        <TabsContent value="painel" className="mt-4">
+          <PainelDaCampanha leads={leads ?? []} statuses={lista} nomes={nomes} />
+        </TabsContent>
 
         <TabsContent value="historico" className="mt-4">
           <HistoricoDeImportacoes importacoes={importacoes} leads={leads ?? []} onDesfeito={atualizar} />

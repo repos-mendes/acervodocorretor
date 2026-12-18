@@ -9,7 +9,7 @@
 import JSZip from "jszip";
 import { ErroDePlanilha, extrairLeads, lerCsv, lerPlanilha, lerXlsx } from "@/lib/planilha";
 import { importarLeads, LIMITE_POR_IMPORTACAO, transferirLeads } from "@/lib/db/leads";
-import { formatarTelefone, linkDoWhatsApp } from "@/lib/leads";
+import { formatarTelefone, linkDoWhatsApp, porcento, resumirLeads, resumirPorCorretor, VALOR_NOVO } from "@/lib/leads";
 import type { Session } from "@/lib/db/session";
 import { executeQuery, type QueryRequest } from "@/lib/db/query";
 import { checa, criarBanco, encerrar, titulo } from "./apoio";
@@ -321,5 +321,29 @@ checa(
     conta("SELECT count(*) FROM leads WHERE name='Lead 3' AND broker_id='u-ana'") === 1,
   JSON.stringify(unicoRepetido),
 );
+
+titulo("Painel da campanha (contas)");
+{
+  const st = [{ id: "st-a", name: "A", color: "blue", sort_order: 1, created_at: "" }];
+  const t0 = "2026-12-01T10:00:00.000Z";
+  const lead = (broker_id: string, status_id: string | null, notes: string | null, updated_at = t0) =>
+    ({ broker_id, status_id, notes, created_at: t0, updated_at });
+  const leadsPainel = [
+    lead("ana", "st-a", "ligar"),
+    lead("ana", null, null, "2026-12-05T09:00:00.000Z"),
+    lead("ana", "st-apagado", null), // status que nao existe mais conta como Novo
+    lead("bia", "st-a", null, "2026-12-03T09:00:00.000Z"),
+  ];
+  const g = resumirLeads(leadsPainel, st);
+  checa("total geral", g.total === 4, String(g.total));
+  checa("trabalhados = fora de Novo", g.trabalhados === 2, String(g.trabalhados));
+  checa("Novo inclui status apagado", g.porStatus.get(VALOR_NOVO) === 2, String(g.porStatus.get(VALOR_NOVO)));
+  checa("com nota", g.comNota === 1, String(g.comNota));
+  checa("ultima mudanca e a mais recente", g.ultimaMudanca === "2026-12-05T09:00:00.000Z", String(g.ultimaMudanca));
+  const pc = resumirPorCorretor(leadsPainel, st);
+  checa("um resumo por corretor, maior primeiro", pc.map((r) => `${r.brokerId}:${r.total}`).join() === "ana:3,bia:1", pc.map((r) => r.brokerId).join());
+  checa("lead nunca mexido nao conta como mudanca", resumirLeads([lead("x", null, null)], st).ultimaMudanca === null);
+  checa("porcento sem divisao por zero", porcento(3, 0) === 0 && porcento(1, 3) === 33);
+}
 
 encerrar();

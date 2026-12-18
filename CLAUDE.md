@@ -284,6 +284,14 @@ de cada um.
   bilhete para escrever. Salva ao fechar (clicar fora, "Pronto" ou
   Ctrl+Enter); Esc fecha sem salvar. Até 500 caracteres (o banco recusa mais). A nota acompanha o lead
   numa transferência.
+- **Painel** (18/12/2026, aba ao lado do "Histórico de importações", só
+  admin): `components/acervo/LeadDashboard.tsx`. Números gerais (leads,
+  trabalhados = fora de "Novo", ainda em "Novo", com nota), barras por status
+  e tabela por corretor (cada status, % trabalhados, notas, última mudança).
+  Calculado no navegador a partir dos leads que a tela já carrega
+  (`resumirLeads` / `resumirPorCorretor` em `src/lib/leads.ts`, testadas em
+  `tests/leads.test.ts`) — nenhuma consulta nova ao D1. "Última mudança" vem
+  do `updated_at` e conta também transferência feita pelo admin.
 - Lead sem status = **"Novo"**. Apagar um status devolve os leads para "Novo";
   apagar a campanha apaga os leads dela (a tela avisa).
 
