@@ -14,6 +14,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { LeadStatusSelect, StatusFilterChips } from "@/components/acervo/LeadStatus";
+import { LeadNoteInput } from "@/components/acervo/LeadNote";
 import { ErroDePlanilha, extrairLeads, lerPlanilha, somenteDigitos, type LeituraDeLeads } from "@/lib/planilha";
 import { chaveDoStatus, formatarTelefone } from "@/lib/leads";
 import { formatDate, formatDateTime } from "@/lib/format";
@@ -131,6 +132,18 @@ function AdminCampaignPage() {
       return toast.error(error.message);
     }
     qc.invalidateQueries({ queryKey: ["admin-lead-statuses"] });
+  }
+
+  async function salvarNota(lead: LeadRow, notes: string | null) {
+    const anterior = qc.getQueryData<LeadRow[]>(chave);
+    qc.setQueryData<LeadRow[]>(chave, (old) =>
+      (old ?? []).map((l) => (l.id === lead.id ? { ...l, notes } : l)),
+    );
+    const { error } = await db.from("leads").update({ notes }).eq("id", lead.id);
+    if (error) {
+      qc.setQueryData(chave, anterior);
+      return toast.error(error.message);
+    }
   }
 
   async function removerLead(lead: LeadRow) {
@@ -263,7 +276,7 @@ function AdminCampaignPage() {
                         <th className="px-4 py-3 font-medium">E-mail</th>
                         <th className="px-4 py-3 font-medium">Corretor</th>
                         <th className="px-4 py-3 font-medium">Status</th>
-                        <th className="px-4 py-3 font-medium">Atualizado</th>
+                        <th className="px-4 py-3 font-medium">Notas</th>
                         <th className="px-4 py-3"></th>
                       </tr>
                     </thead>
@@ -277,7 +290,9 @@ function AdminCampaignPage() {
                           <td className="px-4 py-3">
                             <LeadStatusSelect value={l.status_id} statuses={lista} onChange={(s) => mudarStatus(l, s)} className="w-[200px]" />
                           </td>
-                          <td className="whitespace-nowrap px-4 py-3 text-xs text-muted-foreground">{formatDate(l.updated_at)}</td>
+                          <td className="px-4 py-3">
+                            <LeadNoteInput value={l.notes} onSave={(n) => salvarNota(l, n)} />
+                          </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right">
                             <Button variant="ghost" size="sm" onClick={() => setLeadTransferir(l)} aria-label="Transferir lead" title="Transferir para outro corretor">
                               <ArrowRightLeft className="h-4 w-4" />

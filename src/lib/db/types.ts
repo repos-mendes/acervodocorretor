@@ -165,6 +165,8 @@ export type LeadRow = {
   email: string | null;
   /** `null` = "Novo": ninguém mexeu no lead ainda. */
   status_id: string | null;
+  /** Nota curta do corretor sobre o lead (até 500 caracteres). */
+  notes: string | null;
   /** De qual importação de planilha o lead veio (`null` nos anteriores ao histórico). */
   import_id: string | null;
   created_at: string;

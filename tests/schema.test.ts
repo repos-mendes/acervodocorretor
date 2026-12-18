@@ -119,6 +119,9 @@ rejeita(
   "lead com status inexistente",
   "INSERT INTO leads (id, campaign_id, broker_id, name, status_id) VALUES ('lx','camp-1','p1','X','st-nao')",
 );
+db.exec("UPDATE leads SET notes = 'quer 2 quartos' WHERE id = 'l1'");
+checa("lead aceita nota curta", conta("SELECT count(*) FROM leads WHERE notes = 'quer 2 quartos'") === 1);
+rejeita("nota com mais de 500 caracteres", `UPDATE leads SET notes = '${"x".repeat(501)}' WHERE id = 'l1'`);
 db.exec("DELETE FROM lead_statuses WHERE id = 'st-pre-cadastro'");
 checa(
   "apagar um status devolve os leads para Novo (sem apagar o lead)",

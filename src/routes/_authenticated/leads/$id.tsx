@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LeadStatusSelect, StatusFilterChips } from "@/components/acervo/LeadStatus";
+import { LeadNoteInput } from "@/components/acervo/LeadNote";
 import { chaveDoStatus, formatarTelefone, linkDoWhatsApp } from "@/lib/leads";
 import { somenteDigitos } from "@/lib/planilha";
 import { ArrowLeft, Search, MessageCircle, Mail, Users } from "lucide-react";
@@ -95,6 +96,18 @@ function BrokerLeadsPage() {
     qc.invalidateQueries({ queryKey: ["broker-lead-campaigns"] });
   }
 
+  async function salvarNota(lead: LeadRow, notes: string | null) {
+    const anterior = qc.getQueryData<LeadRow[]>(chave);
+    qc.setQueryData<LeadRow[]>(chave, (old) =>
+      (old ?? []).map((l) => (l.id === lead.id ? { ...l, notes } : l)),
+    );
+    const { error } = await db.from("leads").update({ notes }).eq("id", lead.id);
+    if (error) {
+      qc.setQueryData(chave, anterior);
+      toast.error(error.message);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-6xl space-y-6">
       <div>
@@ -140,18 +153,25 @@ function BrokerLeadsPage() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-xl border">
-            <table className="w-full min-w-[720px] text-sm">
+            <table className="w-full min-w-[900px] text-sm">
               <thead className="bg-secondary/50">
                 <tr className="text-left">
                   <th className="px-4 py-3 font-medium">Nome</th>
                   <th className="px-4 py-3 font-medium">Telefone</th>
                   <th className="px-4 py-3 font-medium">E-mail</th>
                   <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium">Notas</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {visiveis.slice(0, mostrar).map((l) => (
-                  <LeadLinha key={l.id} lead={l} statuses={lista} onStatus={(s) => mudarStatus(l, s)} />
+                  <LeadLinha
+                    key={l.id}
+                    lead={l}
+                    statuses={lista}
+                    onStatus={(s) => mudarStatus(l, s)}
+                    onNota={(n) => salvarNota(l, n)}
+                  />
                 ))}
               </tbody>
             </table>
@@ -169,8 +189,11 @@ function BrokerLeadsPage() {
   );
 }
 
-function LeadLinha({ lead, statuses, onStatus }: {
-  lead: LeadRow; statuses: LeadStatusRow[]; onStatus: (statusId: string | null) => void;
+function LeadLinha({ lead, statuses, onStatus, onNota }: {
+  lead: LeadRow;
+  statuses: LeadStatusRow[];
+  onStatus: (statusId: string | null) => void;
+  onNota: (nota: string | null) => void;
 }) {
   const whatsapp = linkDoWhatsApp(lead.phone);
   return (
@@ -210,6 +233,9 @@ function LeadLinha({ lead, statuses, onStatus }: {
       </td>
       <td className="px-4 py-3">
         <LeadStatusSelect value={lead.status_id} statuses={statuses} onChange={onStatus} />
+      </td>
+      <td className="px-4 py-3">
+        <LeadNoteInput value={lead.notes} onSave={onNota} />
       </td>
     </tr>
   );

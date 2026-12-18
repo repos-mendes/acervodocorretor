@@ -414,6 +414,19 @@ checa("corretor muda o status do proprio lead", leadAna.status_id === "st-em-neg
 checa("mas NAO muda o nome (coluna fora da lista)", leadAna.name === "Cliente da Ana 1", leadAna.name);
 checa("nem passa o lead para outro corretor", leadAna.broker_id === "u-ana", leadAna.broker_id);
 
+// Nota: o corretor anota no proprio lead, mas nao no do colega.
+for (const id of ["lead-ana-1", "lead-bruno"]) {
+  await executeQuery(
+    q({ table: "leads", op: "update", filters: [{ col: "id", opr: "eq", val: id }], payload: { notes: "ligar depois das 18h" } }),
+    ana,
+    DB,
+  );
+}
+const notaAna = sqlite.prepare("SELECT notes FROM leads WHERE id='lead-ana-1'").get() as Record<string, string | null>;
+checa("corretor anota no proprio lead", notaAna.notes === "ligar depois das 18h", String(notaAna.notes));
+const notaBruno = sqlite.prepare("SELECT notes FROM leads WHERE id='lead-bruno'").get() as Record<string, string | null>;
+checa("corretor NAO anota no lead do colega", notaBruno.notes === null, String(notaBruno.notes));
+
 await executeQuery(
   q({
     table: "leads",

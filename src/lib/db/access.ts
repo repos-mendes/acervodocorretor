@@ -99,9 +99,9 @@ const CORRETOR: Partial<Record<TableName, Partial<Record<Operation, Rule>>>> = {
     // Só os próprios leads, e só de campanha ativa (desativar a campanha
     // esconde os leads dela, como despublicar esconde os materiais).
     select: { self: "broker_id", where: campanhaAtiva },
-    // Ele só mexe no status. Nome, telefone e a quem o lead pertence são do
-    // admin — e o `self` impede de alterar o lead de um colega.
-    update: { self: "broker_id", where: campanhaAtiva, columns: ["status_id"] },
+    // Ele só mexe no status e na nota. Nome, telefone e a quem o lead
+    // pertence são do admin — e o `self` impede de alterar o lead de um colega.
+    update: { self: "broker_id", where: campanhaAtiva, columns: ["status_id", "notes"] },
   },
 };
 

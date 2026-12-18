@@ -134,6 +134,7 @@ export const TABLES: Record<TableName, TableSpec> = {
       "phone",
       "email",
       "status_id",
+      "notes",
       "import_id",
       "updated_at",
     ],

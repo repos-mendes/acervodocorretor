@@ -198,6 +198,7 @@ O schema vive em `migrations/`, aplicado com `wrangler d1 migrations apply`:
 | `0002_seed.sql` | As 5 categorias de arquivo, os 7 empreendimentos e os 12 scripts |
 | `0003_leads.sql` | Campanhas, leads e status da negociação (com os 5 status iniciais) |
 | `0004_lead_imports.sql` | Histórico de importações de planilha e `leads.import_id` |
+| `0005_lead_notes.sql` | `leads.notes`: nota curta do corretor (até 500 caracteres) |
 
 Os testes aplicam **todas** as migrations da pasta, em ordem — uma migration
 nova entra nos testes sozinha.
@@ -253,7 +254,7 @@ próprios leads (nome, telefone com botão de WhatsApp, e-mail) mudando o status
 de cada um.
 
 - **Regras** (`access.ts`): o corretor só vê os próprios leads, só de campanha
-  ativa, e só altera `status_id`. Não cria, não apaga, não vê campanha em que
+  ativa, e só altera `status_id` e `notes`. Não cria, não apaga, não vê campanha em que
   não tem lead. Para isso foi criada a regra `whereUser` (condição fixa em
   que cada `?` recebe o id de quem está logado).
 - **Planilha** (`src/lib/planilha.ts`): `.xlsx` e `.csv` (com `;` ou `,`, em
@@ -277,6 +278,11 @@ de cada um.
   tabela, sem precisar filtrar o corretor); opcionalmente volta o status para
   "Novo". Contato que o destino já tem (mesma regra de duplicado da
   importação) fica com a origem. Um `UPDATE` por lote de 500 ids.
+- **Notas** (18/12/2026): coluna "Notas" nas duas telas (no admin, no lugar
+  de "Atualizado"). Campo de uma linha na própria tabela
+  (`components/acervo/LeadNote.tsx`): salva ao sair do campo ou com Enter, Esc
+  desfaz. Até 500 caracteres (o banco recusa mais). A nota acompanha o lead
+  numa transferência.
 - Lead sem status = **"Novo"**. Apagar um status devolve os leads para "Novo";
   apagar a campanha apaga os leads dela (a tela avisa).
 
